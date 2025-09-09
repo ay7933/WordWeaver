@@ -4,6 +4,10 @@ import { useAudio } from "../lib/stores/useAudio";
 export function CardPicking() {
   const { faceDownCards, pickedCards, pickFaceDownCard } = useWordGame();
   const { playHit } = useAudio();
+  
+  // Debug logging
+  console.log("Face down cards:", faceDownCards.length);
+  console.log("Picked cards:", pickedCards.length);
 
   const handleCardClick = (cardId: string) => {
     playHit();
