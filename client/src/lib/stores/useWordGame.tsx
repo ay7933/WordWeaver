@@ -4,7 +4,7 @@ import { generateRandomLetters } from "../letterGenerator";
 import { isValidWord } from "../wordDictionary";
 import { useAudio } from "./useAudio";
 
-export type GamePhase = "ready" | "picking" | "playing" | "ended";
+export type GamePhase = "ready" | "picking" | "revealing" | "playing" | "ended";
 
 interface LetterCard {
   id: string;
@@ -95,11 +95,10 @@ export const useWordGame = create<WordGameState>()(
         pickedCards: [...pickedCards, { id: card.id, letter: card.letter }]
       });
 
-      // Automatically start playing when hand is full
+      // Automatically start revealing when hand is full
       if (pickedCards.length + 1 >= HAND_SIZE) {
         setTimeout(() => {
-          const { startPlaying } = get();
-          startPlaying();
+          set({ gamePhase: "revealing" });
         }, 500); // Small delay for animation
       }
     },

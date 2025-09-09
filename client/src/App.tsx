@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { GameBoard } from "./components/GameBoard";
 import { CardPicking } from "./components/CardPicking";
+import { CardReveal } from "./components/CardReveal";
 import { GameStats } from "./components/GameStats";
 import { GameOver } from "./components/GameOver";
 import { useWordGame } from "./lib/stores/useWordGame";
@@ -8,7 +9,7 @@ import { useAudio } from "./lib/stores/useAudio";
 import "@fontsource/inter";
 
 function App() {
-  const { gamePhase, initializeGame } = useWordGame();
+  const { gamePhase, pickedCards, initializeGame, startPlaying } = useWordGame();
   const { setHitSound, setSuccessSound } = useAudio();
 
   useEffect(() => {
@@ -31,9 +32,16 @@ function App() {
           <p className="text-gray-600">Collect letters and form words to score points!</p>
         </header>
 
-        {gamePhase !== "ended" && gamePhase !== "ready" && <GameStats />}
+        {gamePhase !== "ended" && gamePhase !== "ready" && gamePhase !== "revealing" && <GameStats />}
         
         {gamePhase === "picking" && <CardPicking />}
+        
+        {gamePhase === "revealing" && (
+          <CardReveal 
+            cards={pickedCards} 
+            onComplete={startPlaying}
+          />
+        )}
         
         {gamePhase === "playing" && <GameBoard />}
         
