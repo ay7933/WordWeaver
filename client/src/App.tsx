@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { GameBoard } from "./components/GameBoard";
+import { CardPicking } from "./components/CardPicking";
 import { GameStats } from "./components/GameStats";
 import { GameOver } from "./components/GameOver";
 import { useWordGame } from "./lib/stores/useWordGame";
@@ -30,7 +31,9 @@ function App() {
           <p className="text-gray-600">Collect letters and form words to score points!</p>
         </header>
 
-        {gamePhase !== "ended" && <GameStats />}
+        {gamePhase !== "ended" && gamePhase !== "ready" && <GameStats />}
+        
+        {gamePhase === "picking" && <CardPicking />}
         
         {gamePhase === "playing" && <GameBoard />}
         
