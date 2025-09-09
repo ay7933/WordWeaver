@@ -12,8 +12,6 @@ function App() {
   const { gamePhase, pickedCards, initializeGame, startPlaying } = useWordGame();
   const { setHitSound, setSuccessSound } = useAudio();
 
-  // Debug logging
-  console.log("Current game phase:", gamePhase);
 
   useEffect(() => {
     // Initialize audio

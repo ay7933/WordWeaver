@@ -178,21 +178,21 @@ export const useWordGame = create<WordGameState>()(
     },
 
     submitWord: async (word: string) => {
-      const { selectedCards, validWords, availableCards } = get();
+      const { validWords, availableCards } = get();
       
-      // Check if word can be formed from selected cards
+      // Check if word can be formed from available cards
       const wordLetters = word.split('');
       const usedCards: LetterCard[] = [];
-      const remainingSelected = [...selectedCards];
+      const remainingAvailable = [...availableCards];
       
       for (const letter of wordLetters) {
-        const cardIndex = remainingSelected.findIndex(c => c.letter === letter);
+        const cardIndex = remainingAvailable.findIndex(c => c.letter === letter);
         if (cardIndex === -1) {
-          // Can't form this word with selected letters
+          // Can't form this word with available letters
           return false;
         }
-        usedCards.push(remainingSelected[cardIndex]);
-        remainingSelected.splice(cardIndex, 1);
+        usedCards.push(remainingAvailable[cardIndex]);
+        remainingAvailable.splice(cardIndex, 1);
       }
 
       // Validate word
@@ -211,8 +211,7 @@ export const useWordGame = create<WordGameState>()(
         score: state.score + points,
         timeLeft: Math.min(state.timeLeft + timeBonus, INITIAL_TIME + 60), // Cap at 3 minutes
         validWords: [...validWords, word],
-        selectedCards: remainingSelected,
-        availableCards: [...availableCards, ...newCards]
+        availableCards: [...remainingAvailable, ...newCards]
       }));
 
       // Play success sound
