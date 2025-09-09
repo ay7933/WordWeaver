@@ -50,24 +50,25 @@ export function CardPicking() {
           Available Cards - Click to Pick
         </h3>
         <div className="grid grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-4">
-          {faceDownCards.map((card) => (
+          {faceDownCards.length === 0 && (
+            <div className="col-span-full text-center text-red-500">
+              No face-down cards available!
+            </div>
+          )}
+          {faceDownCards.map((card, index) => (
             <button
               key={card.id}
               onClick={() => handleCardClick(card.id)}
               disabled={pickedCards.length >= 14}
-              className={`
-                w-16 h-20 rounded-lg transition-all duration-200 
-                ${pickedCards.length >= 14 
-                  ? 'bg-gray-300 cursor-not-allowed' 
-                  : 'bg-gradient-to-br from-blue-600 to-blue-800 hover:from-blue-700 hover:to-blue-900 hover:scale-105 active:scale-95 cursor-pointer shadow-md hover:shadow-lg'
-                }
-                flex items-center justify-center text-white
-              `}
+              className="w-16 h-20 bg-blue-600 hover:bg-blue-700 rounded-lg flex items-center justify-center text-white text-2xl font-bold shadow-lg transition-all duration-200 hover:scale-105"
             >
-              <div className="text-2xl">?</div>
+              ?
             </button>
           ))}
         </div>
+        <p className="text-sm text-gray-500 mt-2">
+          Showing {faceDownCards.length} cards available to pick from
+        </p>
       </div>
 
       {/* Picked cards preview (just showing count) */}
