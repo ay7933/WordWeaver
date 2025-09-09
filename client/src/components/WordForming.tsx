@@ -21,14 +21,7 @@ export function WordForming() {
 
   const handleSubmit = async () => {
     if (currentWord.length >= 2) {
-      const word = currentWord.join('');
-      console.log(`UI: Submitting word "${word}"`);
-      const success = await submitCurrentWord();
-      if (!success) {
-        console.log(`UI: Word "${word}" was rejected`);
-      } else {
-        console.log(`UI: Word "${word}" was accepted!`);
-      }
+      await submitCurrentWord();
     }
   };
 
