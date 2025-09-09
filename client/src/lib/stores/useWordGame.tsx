@@ -193,6 +193,9 @@ export const useWordGame = create<WordGameState>()(
     submitWord: async (word: string) => {
       const { validWords, availableCards } = get();
       
+      console.log(`Attempting to submit word: "${word}"`);
+      console.log(`Available cards:`, availableCards.map(c => c.letter));
+      
       // Check if word can be formed from available cards
       const wordLetters = word.split('');
       const usedCards: LetterCard[] = [];
@@ -201,19 +204,27 @@ export const useWordGame = create<WordGameState>()(
       for (const letter of wordLetters) {
         const cardIndex = remainingAvailable.findIndex(c => c.letter === letter);
         if (cardIndex === -1) {
-          // Can't form this word with available letters
+          console.log(`❌ Word "${word}" REJECTED: Missing letter "${letter}"`);
+          console.log(`Available letters: ${remainingAvailable.map(c => c.letter).join(', ')}`);
           return false;
         }
         usedCards.push(remainingAvailable[cardIndex]);
         remainingAvailable.splice(cardIndex, 1);
       }
 
+      console.log(`✓ All letters available for word "${word}"`);
+      
       // Validate word
-      if (!isValidWord(word)) {
+      const isWordValid = isValidWord(word);
+      console.log(`Dictionary check for "${word}": ${isWordValid ? '✓ VALID' : '❌ NOT FOUND'}`);
+      
+      if (!isWordValid) {
         return false;
       }
 
       // Word is valid! Update game state
+      console.log(`🎉 Word "${word}" ACCEPTED! Score: ${word.length} points, Time bonus: ${word.length * 5} seconds`);
+      
       const points = word.length;
       const timeBonus = points * 5;
       
