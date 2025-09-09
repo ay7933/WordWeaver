@@ -56,10 +56,19 @@ export function CardPicking() {
             <button
               key={card.id}
               onClick={() => handleCardClick(card.id)}
-              disabled={pickedCards.length >= 14}
-              className="w-16 h-20 bg-blue-600 hover:bg-blue-700 rounded-lg flex items-center justify-center text-white text-2xl font-bold shadow-lg transition-all duration-200 hover:scale-105"
+              disabled={pickedCards.length >= 14 || card.isPicked}
+              className={`
+                w-16 h-20 rounded-lg flex items-center justify-center text-white text-2xl font-bold shadow-lg transition-all duration-300
+                ${
+                  card.isPicked 
+                    ? 'bg-green-500 border-2 border-green-300 transform scale-105' 
+                    : pickedCards.length >= 14
+                      ? 'bg-gray-400 cursor-not-allowed'
+                      : 'bg-blue-600 hover:bg-blue-700 hover:scale-105 cursor-pointer'
+                }
+              `}
             >
-              ?
+              {card.isPicked ? card.letter : '?'}
             </button>
           ))}
         </div>
@@ -68,24 +77,12 @@ export function CardPicking() {
         </p>
       </div>
 
-      {/* Picked cards with letters visible */}
+      {/* Instructions for picked cards */}
       {pickedCards.length > 0 && (
-        <div className="bg-white rounded-lg p-6 shadow-lg">
-          <h3 className="text-lg font-semibold text-gray-800 mb-4">
-            Cards You've Picked
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            {pickedCards.map((card, index) => (
-              <div
-                key={card.id}
-                className="w-16 h-20 bg-green-500 rounded-lg flex items-center justify-center text-white font-bold shadow-lg text-2xl"
-              >
-                {card.letter}
-              </div>
-            ))}
-          </div>
-          <p className="text-gray-600 mt-2 text-sm">
-            These are your picked letters - you'll play with these once you have 14
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+          <p className="text-green-800 text-center">
+            ✓ Picked cards are highlighted in <span className="font-bold">green</span> and show their letters. 
+            Pick {14 - pickedCards.length} more to continue!
           </p>
         </div>
       )}

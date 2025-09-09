@@ -14,6 +14,7 @@ interface LetterCard {
 interface FaceDownCard {
   id: string;
   letter: string; // Hidden until picked
+  isPicked: boolean; // Whether this card has been picked
 }
 
 interface WordGameState {
@@ -69,7 +70,11 @@ export const useWordGame = create<WordGameState>()(
     currentWord: [],
 
     initializeGame: () => {
-      const faceDownCards = generateRandomLetters(FACE_DOWN_POOL_SIZE);
+      const cards = generateRandomLetters(FACE_DOWN_POOL_SIZE);
+      const faceDownCards = cards.map(card => ({
+        ...card,
+        isPicked: false
+      }));
       set({
         gamePhase: "picking",
         score: 0,
@@ -94,15 +99,23 @@ export const useWordGame = create<WordGameState>()(
       if (pickedCards.length >= HAND_SIZE) return;
       
       const card = faceDownCards.find(c => c.id === cardId);
-      if (!card) return;
+      if (!card || card.isPicked) return;
+
+      // Mark the card as picked in the grid
+      const updatedFaceDownCards = faceDownCards.map(c => 
+        c.id === cardId ? { ...c, isPicked: true } : c
+      );
+      
+      // Add to picked cards list
+      const newPickedCards = [...pickedCards, { id: card.id, letter: card.letter }];
 
       set({
-        faceDownCards: faceDownCards.filter(c => c.id !== cardId),
-        pickedCards: [...pickedCards, { id: card.id, letter: card.letter }]
+        faceDownCards: updatedFaceDownCards,
+        pickedCards: newPickedCards
       });
 
       // Automatically start playing when hand is full
-      if (pickedCards.length + 1 >= HAND_SIZE) {
+      if (newPickedCards.length >= HAND_SIZE) {
         setTimeout(() => {
           const { startPlaying } = get();
           startPlaying();
