@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { LetterCard } from "./LetterCard";
-import { WordInput } from "./WordInput";
+import { WordForming } from "./WordForming";
 import { useWordGame } from "../lib/stores/useWordGame";
 
 export function GameBoard() {
@@ -8,8 +8,7 @@ export function GameBoard() {
     availableCards,
     selectedCards,
     timeLeft,
-    selectCard,
-    deselectCard,
+    addLetterToWord,
     tick
   } = useWordGame();
 
@@ -40,39 +39,22 @@ export function GameBoard() {
         <p className="text-gray-600 mt-2">Time remaining</p>
       </div>
 
-      {/* Word Input */}
-      <WordInput />
+      {/* Word Formation */}
+      <WordForming />
 
-      {/* Selected Cards Display */}
+
+      {/* Available Letters */}
       <div className="bg-white rounded-lg p-6 shadow-lg">
         <h3 className="text-lg font-semibold text-gray-800 mb-4">
-          Selected Letters ({selectedCards.length}/14)
+          Your Letters - Click to Add to Word
         </h3>
-        <div className="flex flex-wrap gap-2 min-h-[80px] p-4 bg-gray-50 rounded-lg">
-          {selectedCards.map((card) => (
-            <div
-              key={card.id}
-              onClick={() => deselectCard(card.id)}
-              className="w-12 h-12 bg-blue-500 text-white rounded-lg flex items-center justify-center font-bold text-lg cursor-pointer hover:bg-blue-600 transition-colors"
-            >
-              {card.letter}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Available Cards */}
-      <div className="bg-white rounded-lg p-6 shadow-lg">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">
-          Available Letters
-        </h3>
-        <div className="grid grid-cols-8 md:grid-cols-12 lg:grid-cols-16 gap-3">
+        <div className="grid grid-cols-7 md:grid-cols-10 lg:grid-cols-14 gap-3">
           {availableCards.map((card) => (
             <LetterCard
               key={card.id}
               card={card}
-              onClick={() => selectCard(card.id)}
-              disabled={selectedCards.length >= 14}
+              onClick={() => addLetterToWord(card.id)}
+              disabled={false}
             />
           ))}
         </div>

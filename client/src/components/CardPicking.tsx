@@ -71,24 +71,24 @@ export function CardPicking() {
         </p>
       </div>
 
-      {/* Picked cards preview (just showing count) */}
+      {/* Picked cards with letters visible */}
       {pickedCards.length > 0 && (
         <div className="bg-white rounded-lg p-6 shadow-lg">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">
             Cards You've Picked
           </h3>
           <div className="flex flex-wrap gap-2">
-            {pickedCards.map((_, index) => (
+            {pickedCards.map((card, index) => (
               <div
-                key={index}
-                className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center text-white font-bold shadow-md"
+                key={card.id}
+                className="w-16 h-20 bg-green-500 rounded-lg flex items-center justify-center text-white font-bold shadow-lg text-2xl"
               >
-                ✓
+                {card.letter}
               </div>
             ))}
           </div>
           <p className="text-gray-600 mt-2 text-sm">
-            Your cards will be revealed when you finish picking
+            These are your picked letters - you'll play with these once you have 14
           </p>
         </div>
       )}

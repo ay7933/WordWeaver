@@ -29,6 +29,7 @@ interface WordGameState {
   pickedCards: LetterCard[]; // Cards picked but not revealed
   availableCards: LetterCard[]; // Available for word formation
   selectedCards: LetterCard[]; // Selected for current word
+  currentWord: string[]; // Current word being formed
   
   // Actions
   initializeGame: () => void;
@@ -37,6 +38,10 @@ interface WordGameState {
   startPlaying: () => void;
   selectCard: (cardId: string) => void;
   deselectCard: (cardId: string) => void;
+  addLetterToWord: (cardId: string) => void;
+  removeLetterFromWord: (index: number) => void;
+  clearCurrentWord: () => void;
+  submitCurrentWord: () => Promise<boolean>;
   submitWord: (word: string) => Promise<boolean>;
   tick: () => void;
   addScore: (points: number) => void;
@@ -61,6 +66,7 @@ export const useWordGame = create<WordGameState>()(
     pickedCards: [],
     availableCards: [],
     selectedCards: [],
+    currentWord: [],
 
     initializeGame: () => {
       const faceDownCards = generateRandomLetters(FACE_DOWN_POOL_SIZE);
@@ -95,10 +101,11 @@ export const useWordGame = create<WordGameState>()(
         pickedCards: [...pickedCards, { id: card.id, letter: card.letter }]
       });
 
-      // Automatically start revealing when hand is full
+      // Automatically start playing when hand is full
       if (pickedCards.length + 1 >= HAND_SIZE) {
         setTimeout(() => {
-          set({ gamePhase: "revealing" });
+          const { startPlaying } = get();
+          startPlaying();
         }, 500); // Small delay for animation
       }
     },
@@ -108,8 +115,40 @@ export const useWordGame = create<WordGameState>()(
       set({
         gamePhase: "playing",
         availableCards: pickedCards,
-        pickedCards: []
+        pickedCards: [],
+        currentWord: []
       });
+    },
+
+    addLetterToWord: (cardId: string) => {
+      const { availableCards, currentWord } = get();
+      const card = availableCards.find(c => c.id === cardId);
+      if (!card) return;
+
+      set({
+        currentWord: [...currentWord, card.letter]
+      });
+    },
+
+    removeLetterFromWord: (index: number) => {
+      const { currentWord } = get();
+      set({
+        currentWord: currentWord.filter((_, i) => i !== index)
+      });
+    },
+
+    clearCurrentWord: () => {
+      set({ currentWord: [] });
+    },
+
+    submitCurrentWord: async () => {
+      const { currentWord, submitWord } = get();
+      const word = currentWord.join('');
+      const success = await submitWord(word);
+      if (success) {
+        set({ currentWord: [] });
+      }
+      return success;
     },
 
     selectCard: (cardId: string) => {
