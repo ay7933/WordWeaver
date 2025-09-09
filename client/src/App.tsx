@@ -12,6 +12,9 @@ function App() {
   const { gamePhase, pickedCards, initializeGame, startPlaying } = useWordGame();
   const { setHitSound, setSuccessSound } = useAudio();
 
+  // Debug logging
+  console.log("Current game phase:", gamePhase);
+
   useEffect(() => {
     // Initialize audio
     const hitAudio = new Audio("/sounds/hit.mp3");
@@ -20,9 +23,8 @@ function App() {
     setHitSound(hitAudio);
     setSuccessSound(successAudio);
     
-    // Initialize the game
-    initializeGame();
-  }, [setHitSound, setSuccessSound, initializeGame]);
+    // Don't auto-initialize, let user click start
+  }, [setHitSound, setSuccessSound]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
@@ -33,6 +35,23 @@ function App() {
         </header>
 
         {gamePhase !== "ended" && gamePhase !== "ready" && gamePhase !== "revealing" && <GameStats />}
+        
+        {gamePhase === "ready" && (
+          <div className="text-center">
+            <div className="bg-white rounded-lg p-8 shadow-lg max-w-md mx-auto">
+              <h2 className="text-2xl font-bold text-gray-800 mb-4">Ready to Play?</h2>
+              <p className="text-gray-600 mb-6">
+                Pick 14 cards from the face-down deck, then form words to score points!
+              </p>
+              <button
+                onClick={initializeGame}
+                className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+              >
+                Start Game
+              </button>
+            </div>
+          </div>
+        )}
         
         {gamePhase === "picking" && <CardPicking />}
         
