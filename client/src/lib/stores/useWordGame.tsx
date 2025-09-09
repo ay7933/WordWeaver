@@ -4,11 +4,16 @@ import { generateRandomLetters } from "../letterGenerator";
 import { isValidWord } from "../wordDictionary";
 import { useAudio } from "./useAudio";
 
-export type GamePhase = "ready" | "playing" | "ended";
+export type GamePhase = "ready" | "picking" | "playing" | "ended";
 
 interface LetterCard {
   id: string;
   letter: string;
+}
+
+interface FaceDownCard {
+  id: string;
+  letter: string; // Hidden until picked
 }
 
 interface WordGameState {
@@ -20,12 +25,16 @@ interface WordGameState {
   validWords: string[];
   
   // Cards
-  availableCards: LetterCard[];
-  selectedCards: LetterCard[];
+  faceDownCards: FaceDownCard[]; // Cards to pick from
+  pickedCards: LetterCard[]; // Cards picked but not revealed
+  availableCards: LetterCard[]; // Available for word formation
+  selectedCards: LetterCard[]; // Selected for current word
   
   // Actions
   initializeGame: () => void;
   restartGame: () => void;
+  pickFaceDownCard: (cardId: string) => void;
+  startPlaying: () => void;
   selectCard: (cardId: string) => void;
   deselectCard: (cardId: string) => void;
   submitWord: (word: string) => Promise<boolean>;
@@ -37,7 +46,8 @@ interface WordGameState {
 
 const INITIAL_TIME = 120; // 2 minutes
 const INITIAL_BENCHMARK = 50; // Initial benchmark score
-const CARD_POOL_SIZE = 100; // Total cards in the pool
+const FACE_DOWN_POOL_SIZE = 50; // Total face-down cards to pick from
+const HAND_SIZE = 14; // Cards in hand
 
 export const useWordGame = create<WordGameState>()(
   subscribeWithSelector((set, get) => ({
@@ -47,17 +57,21 @@ export const useWordGame = create<WordGameState>()(
     timeLeft: INITIAL_TIME,
     benchmarkScore: INITIAL_BENCHMARK,
     validWords: [],
+    faceDownCards: [],
+    pickedCards: [],
     availableCards: [],
     selectedCards: [],
 
     initializeGame: () => {
-      const newCards = generateRandomLetters(CARD_POOL_SIZE);
+      const faceDownCards = generateRandomLetters(FACE_DOWN_POOL_SIZE);
       set({
-        gamePhase: "playing",
+        gamePhase: "picking",
         score: 0,
         timeLeft: INITIAL_TIME,
         validWords: [],
-        availableCards: newCards,
+        faceDownCards,
+        pickedCards: [],
+        availableCards: [],
         selectedCards: [],
         benchmarkScore: INITIAL_BENCHMARK
       });
@@ -66,6 +80,37 @@ export const useWordGame = create<WordGameState>()(
     restartGame: () => {
       const { initializeGame } = get();
       initializeGame();
+    },
+
+    pickFaceDownCard: (cardId: string) => {
+      const { faceDownCards, pickedCards } = get();
+      
+      if (pickedCards.length >= HAND_SIZE) return;
+      
+      const card = faceDownCards.find(c => c.id === cardId);
+      if (!card) return;
+
+      set({
+        faceDownCards: faceDownCards.filter(c => c.id !== cardId),
+        pickedCards: [...pickedCards, { id: card.id, letter: card.letter }]
+      });
+
+      // Automatically start playing when hand is full
+      if (pickedCards.length + 1 >= HAND_SIZE) {
+        setTimeout(() => {
+          const { startPlaying } = get();
+          startPlaying();
+        }, 500); // Small delay for animation
+      }
+    },
+
+    startPlaying: () => {
+      const { pickedCards } = get();
+      set({
+        gamePhase: "playing",
+        availableCards: pickedCards,
+        pickedCards: []
+      });
     },
 
     selectCard: (cardId: string) => {
