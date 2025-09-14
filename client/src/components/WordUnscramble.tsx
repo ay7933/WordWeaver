@@ -113,6 +113,8 @@ export function WordUnscramble() {
         </h3>
         <div className="flex flex-wrap gap-4 justify-center">
           {scrambledLetters.map((letter, index) => {
+            if (letter === selectedLetter) return null; // Skip rendering the first letter
+
             const isUsed = solutionProgress.includes(`${index}`);
             const usedOrder = isUsed ? solutionProgress.indexOf(`${index}`) + 1 : null;
 
