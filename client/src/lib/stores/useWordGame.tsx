@@ -407,7 +407,7 @@ export const useWordGame = create<WordGameState>()(
         gamePhase: "unscrambling",
         currentWord: word,
         scrambledLetters: scrambled,
-        solutionProgress: [selectedLetter], // Initialize with starting letter
+        solutionProgress: [selectedLetter], // Initialize with the starting letter
         difficultyLevel: difficulty
       });
     },
