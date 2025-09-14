@@ -81,7 +81,7 @@ export function WordUnscramble() {
               ))}
 
               {/* Empty slots */}
-              {Array.from({ length: currentWord.length - solutionProgress.length }).map((_, index) => (
+              {Array.from({ length: currentWord.length - solutionProgress.length - 1 }).map((_, index) => (
                 <div
                   key={`empty-${index}`}
                   className="w-12 h-12 bg-gray-200 border-2 border-dashed border-gray-400 rounded-lg flex items-center justify-center"
