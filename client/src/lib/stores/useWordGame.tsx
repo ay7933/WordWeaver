@@ -18,46 +18,46 @@ interface WordGameState {
   timeLeft: number;
   benchmarkScore: number;
   validWords: string[];
-  
+
   // Tutorial phase
   tutorialWord: string;
   tutorialScrambled: string[];
   tutorialSolution: string[];
   tutorialCompleted: boolean;
-  
+
   // Letter selection phase
   availableLetters: StartingLetter[]; // 6 letters to choose from
   selectedLetter: string | null; // The chosen starting letter
-  
+
   // Word unscrambling phase
   currentWord: string; // The target word to unscramble
   scrambledLetters: string[]; // The scrambled word letters
   solutionProgress: string[]; // Player's current solution attempt
-  
+
   // Difficulty progression
   difficultyLevel: number; // Current difficulty level (1-5)
-  
+
   // Actions
   initializeGame: () => void;
   restartGame: () => void;
-  
+
   // Tutorial phase actions
   startTutorial: () => void;
   clickTutorialLetter: (letter: string, index: number) => void;
   clearTutorialProgress: () => void;
   finishTutorial: () => void;
-  
+
   // Letter selection actions
   startLetterSelection: () => void;
   selectStartingLetter: (letter: string) => void;
-  
+
   // Word unscrambling actions
   startUnscrambling: () => void;
   clickLetter: (letter: string, index: number) => void;
   clearProgress: () => void;
   submitSolution: () => boolean;
   generateNextWord: () => void;
-  
+
   // Game mechanics
   tick: () => void;
   addScore: (points: number) => void;
@@ -259,7 +259,7 @@ const WORD_DICTIONARY: Record<string, Record<number, string[]>> = {
 function getWordsForLetter(letter: string, difficulty: number): string[] {
   const letterDict = WORD_DICTIONARY[letter.toUpperCase()];
   if (!letterDict) return [];
-  
+
   const words = letterDict[difficulty] || [];
   return words.length > 0 ? words : (letterDict[1] || []);
 }
@@ -292,19 +292,19 @@ export const useWordGame = create<WordGameState>()(
     timeLeft: INITIAL_TIME,
     benchmarkScore: INITIAL_BENCHMARK,
     validWords: [],
-    
+
     tutorialWord: "",
     tutorialScrambled: [],
     tutorialSolution: [],
     tutorialCompleted: false,
-    
+
     availableLetters: [],
     selectedLetter: null,
-    
+
     currentWord: "",
     scrambledLetters: [],
     solutionProgress: [],
-    
+
     difficultyLevel: 1,
 
     initializeGame: () => {
@@ -327,7 +327,7 @@ export const useWordGame = create<WordGameState>()(
     startTutorial: () => {
       const tutorialWord = TUTORIAL_WORDS[Math.floor(Math.random() * TUTORIAL_WORDS.length)];
       const scrambled = scrambleWord(tutorialWord);
-      
+
       set({
         gamePhase: "tutorial",
         tutorialWord,
@@ -338,13 +338,13 @@ export const useWordGame = create<WordGameState>()(
 
     clickTutorialLetter: (letter: string, index: number) => {
       const { tutorialSolution, tutorialScrambled, tutorialWord } = get();
-      
+
       // Don't allow clicking already used letters
       if (tutorialSolution.includes(`${index}`)) return;
-      
+
       const newSolution = [...tutorialSolution, `${index}`];
       set({ tutorialSolution: newSolution });
-      
+
       // Check if tutorial is complete
       if (newSolution.length === tutorialWord.length) {
         const solutionWord = newSolution.map(idx => tutorialScrambled[parseInt(idx)]).join('');
@@ -385,10 +385,10 @@ export const useWordGame = create<WordGameState>()(
     startUnscrambling: () => {
       const { selectedLetter, score } = get();
       if (!selectedLetter) return;
-      
+
       const difficulty = getDifficultyLevel(score);
       const words = getWordsForLetter(selectedLetter, difficulty);
-      
+
       if (words.length === 0) {
         // Fallback to basic words if none found
         const fallback = getWordsForLetter(selectedLetter, 1);
@@ -398,64 +398,65 @@ export const useWordGame = create<WordGameState>()(
           return;
         }
       }
-      
+
       const availableWords = words.length > 0 ? words : getWordsForLetter(selectedLetter, 1);
       const word = availableWords[Math.floor(Math.random() * availableWords.length)];
       const scrambled = scrambleWord(word);
-      
+
       set({
         gamePhase: "unscrambling",
         currentWord: word,
         scrambledLetters: scrambled,
-        solutionProgress: [],
+        solutionProgress: [selectedLetter], // Initialize with starting letter
         difficultyLevel: difficulty
       });
     },
 
     clickLetter: (letter: string, index: number) => {
       const { solutionProgress } = get();
-      
+
       // Don't allow clicking already used letters
       if (solutionProgress.includes(`${index}`)) return;
-      
+
       const newProgress = [...solutionProgress, `${index}`];
       set({ solutionProgress: newProgress });
     },
 
     clearProgress: () => {
-      set({ solutionProgress: [] });
+      const { selectedLetter } = get();
+      set({ solutionProgress: selectedLetter ? [selectedLetter] : [] }); // Retain first letter
     },
 
     submitSolution: () => {
       const { solutionProgress, scrambledLetters, currentWord, addScore, addTime, validWords } = get();
-      
+
       if (solutionProgress.length !== currentWord.length) return false;
-      
+
       const solution = solutionProgress.map(idx => scrambledLetters[parseInt(idx)]).join('');
-      
+
       if (solution === currentWord && isValidWord(solution)) {
         // Correct solution!
         const points = solution.length;
         const timeBonus = points * 5;
-        
+
         addScore(points);
         addTime(timeBonus);
-        
+
         set({ validWords: [...validWords, solution] });
-        
+
         // Play success sound
         const { playSuccess } = useAudio.getState();
         playSuccess();
-        
+
         // Generate next word
         setTimeout(() => {
           const { generateNextWord } = get();
           generateNextWord();
         }, 1000);
-        
+
         return true;
       }
-      
+
       return false;
     },
 
@@ -466,7 +467,7 @@ export const useWordGame = create<WordGameState>()(
 
     tick: () => {
       const { timeLeft, endGame } = get();
-      
+
       if (timeLeft <= 1) {
         endGame();
       } else {
