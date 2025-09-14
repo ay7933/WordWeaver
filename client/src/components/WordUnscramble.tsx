@@ -26,7 +26,7 @@ function WordUnscramble() {
   };
 
   return (
-    <div className="bg-white rounded-lg p-6 shadow-lg">
+    <div className="bg-white rounded-lg p-6 shadow-lg max-h-[calc(100vh-60px)] overflow-auto">
       <h3 className="text-lg font-semibold text-gray-800 mb-4 text-center">Your Solution</h3>
       <div className="min-h-[80px] bg-gray-50 rounded-lg p-4 border-2 border-dashed border-gray-300 flex items-center justify-center">
         {solutionProgress.length === 0 ? (
