@@ -71,18 +71,15 @@ export function WordUnscramble() {
             <p className="text-gray-500 text-center">Click the letters below in order to unscramble the word</p>
           ) : (
             <div className="flex flex-wrap gap-2 justify-center">
-              {solutionProgress.map((letterIndex, index) => {
-                const letter = scrambledLetters[parseInt(letterIndex)];
-                return (
-                  <div
-                    key={index}
-                    className="w-12 h-12 bg-blue-500 text-white rounded-lg flex items-center justify-center font-bold text-lg shadow-md animate-in"
-                  >
-                    {letter}
-                  </div>
-                );
-              })}
-              
+              {[selectedLetter, ...solutionProgress.map(index => scrambledLetters[parseInt(index)])].map((letter, index) => (
+                <div
+                  key={index}
+                  className="w-12 h-12 bg-blue-500 text-white rounded-lg flex items-center justify-center font-bold text-lg shadow-md animate-in"
+                >
+                  {letter}
+                </div>
+              ))}
+
               {/* Empty slots */}
               {Array.from({ length: currentWord.length - solutionProgress.length }).map((_, index) => (
                 <div
@@ -95,7 +92,7 @@ export function WordUnscramble() {
             </div>
           )}
         </div>
-        
+
         <div className="mt-4 text-center">
           <p className="text-sm text-gray-600">
             Current word: <span className="font-bold text-lg">{currentSolution}</span>
@@ -103,7 +100,7 @@ export function WordUnscramble() {
               <span className="text-green-600 font-bold ml-2">✓ Complete! Click Submit</span>
             )}
           </p>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Progress: {solutionProgress.length}/{currentWord.length} letters
           </p>
         </div>
@@ -118,7 +115,7 @@ export function WordUnscramble() {
           {scrambledLetters.map((letter, index) => {
             const isUsed = solutionProgress.includes(`${index}`);
             const usedOrder = isUsed ? solutionProgress.indexOf(`${index}`) + 1 : null;
-            
+
             return (
               <button
                 key={index}
@@ -133,7 +130,7 @@ export function WordUnscramble() {
                 `}
               >
                 {letter}
-                
+
                 {/* Used order indicator */}
                 {isUsed && usedOrder && (
                   <div className="absolute -top-2 -right-2 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-bold">
@@ -144,7 +141,7 @@ export function WordUnscramble() {
             );
           })}
         </div>
-        
+
         <div className="mt-6 flex justify-center gap-4">
           <Button
             onClick={handleClear}
@@ -161,7 +158,7 @@ export function WordUnscramble() {
             Submit Solution
           </Button>
         </div>
-        
+
         <p className="text-sm text-gray-600 mt-4 text-center">
           💡 <strong>Tip:</strong> Used letters show their order number and are grayed out.
         </p>
