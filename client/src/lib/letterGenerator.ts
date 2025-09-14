@@ -22,19 +22,22 @@ export interface LetterCard {
 }
 
 export function generateRandomLetters(count: number): LetterCard[] {
-  const letters: LetterCard[] = [];
-  
-  for (let i = 0; i < count; i++) {
+  const letters: Set<string> = new Set(); // Use a Set to store unique letters
+
+  while (letters.size < count) {
     const randomIndex = Math.floor(Math.random() * WEIGHTED_LETTERS.length);
     const letter = WEIGHTED_LETTERS[randomIndex];
-    
-    letters.push({
-      id: `${Date.now()}-${i}-${Math.random()}`,
-      letter
-    });
+
+    if (!letters.has(letter)) { // Ensure no duplicates
+      letters.add(letter);
+    }
   }
-  
-  return letters;
+
+  // Convert the Set to an array of LetterCard objects
+  return Array.from(letters).map((letter, i) => ({
+    id: `${Date.now()}-${i}-${Math.random()}`,
+    letter
+  }));
 }
 
 export function getRandomLetter(): string {
