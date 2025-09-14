@@ -4,17 +4,11 @@ import { generateRandomLetters } from "../letterGenerator";
 import { isValidWord } from "../wordDictionary";
 import { useAudio } from "./useAudio";
 
-export type GamePhase = "ready" | "picking" | "revealing" | "playing" | "ended";
+export type GamePhase = "ready" | "tutorial" | "selecting" | "unscrambling" | "ended";
 
-interface LetterCard {
+interface StartingLetter {
   id: string;
   letter: string;
-}
-
-interface FaceDownCard {
-  id: string;
-  letter: string; // Hidden until picked
-  isPicked: boolean; // Whether this card has been picked
 }
 
 interface WordGameState {
@@ -25,25 +19,46 @@ interface WordGameState {
   benchmarkScore: number;
   validWords: string[];
   
-  // Cards
-  faceDownCards: FaceDownCard[]; // Cards to pick from
-  pickedCards: LetterCard[]; // Cards picked but not revealed
-  availableCards: LetterCard[]; // Available for word formation
-  selectedCards: LetterCard[]; // Selected for current word
-  currentWord: string[]; // Current word being formed
+  // Tutorial phase
+  tutorialWord: string;
+  tutorialScrambled: string[];
+  tutorialSolution: string[];
+  tutorialCompleted: boolean;
+  
+  // Letter selection phase
+  availableLetters: StartingLetter[]; // 6 letters to choose from
+  selectedLetter: string | null; // The chosen starting letter
+  
+  // Word unscrambling phase
+  currentWord: string; // The target word to unscramble
+  scrambledLetters: string[]; // The scrambled word letters
+  solutionProgress: string[]; // Player's current solution attempt
+  
+  // Difficulty progression
+  difficultyLevel: number; // Current difficulty level (1-5)
   
   // Actions
   initializeGame: () => void;
   restartGame: () => void;
-  pickFaceDownCard: (cardId: string) => void;
-  startPlaying: () => void;
-  selectCard: (cardId: string) => void;
-  deselectCard: (cardId: string) => void;
-  addLetterToWord: (cardId: string) => void;
-  removeLetterFromWord: (index: number) => void;
-  clearCurrentWord: () => void;
-  submitCurrentWord: () => Promise<boolean>;
-  submitWord: (word: string) => Promise<boolean>;
+  
+  // Tutorial phase actions
+  startTutorial: () => void;
+  clickTutorialLetter: (letter: string, index: number) => void;
+  clearTutorialProgress: () => void;
+  finishTutorial: () => void;
+  
+  // Letter selection actions
+  startLetterSelection: () => void;
+  selectStartingLetter: (letter: string) => void;
+  
+  // Word unscrambling actions
+  startUnscrambling: () => void;
+  clickLetter: (letter: string, index: number) => void;
+  clearProgress: () => void;
+  submitSolution: () => boolean;
+  generateNextWord: () => void;
+  
+  // Game mechanics
   tick: () => void;
   addScore: (points: number) => void;
   addTime: (seconds: number) => void;
@@ -52,8 +67,222 @@ interface WordGameState {
 
 const INITIAL_TIME = 120; // 2 minutes
 const INITIAL_BENCHMARK = 50; // Initial benchmark score
-const FACE_DOWN_POOL_SIZE = 50; // Total face-down cards to pick from
-const HAND_SIZE = 14; // Cards in hand
+const TUTORIAL_WORDS = ["HELP", "GAME", "PLAY", "WORD", "LEARN"];
+
+// Word dictionary organized by starting letter and difficulty
+const WORD_DICTIONARY: Record<string, Record<number, string[]>> = {
+  'A': {
+    1: ['APPLE', 'ABOUT', 'AFTER', 'AGAIN', 'ALONE'],
+    2: ['ANIMAL', 'AROUND', 'ALMOST', 'ALWAYS', 'ANSWER'],
+    3: ['ANOTHER', 'AMAZING', 'AWESOME', 'ATTEMPT', 'ACADEMY'],
+    4: ['ABSOLUTE', 'ADORABLE', 'ADVANCED', 'ABSTRACT', 'ACQUIRED'],
+    5: ['ADVENTURE', 'ALGORITHM', 'ASTRONAUT', 'ADVANTAGE', 'AUTOMATIC']
+  },
+  'B': {
+    1: ['BRAIN', 'BREAD', 'BRING', 'BUILD', 'BEACH'],
+    2: ['BETTER', 'BEFORE', 'BECOME', 'BEHIND', 'BRANCH'],
+    3: ['BROTHER', 'BETWEEN', 'BALANCE', 'BENEFIT', 'BREATHE'],
+    4: ['BUSINESS', 'BIRTHDAY', 'TOGETHER', 'BREAKFAST', 'BEAUTIFUL'],
+    5: ['BUTTERFLY', 'BREAKDOWN', 'BASKETBALL', 'BREAKTHROUGH', 'BLACKBOARD']
+  },
+  'C': {
+    1: ['CHAIR', 'CHILD', 'CLOUD', 'CLEAN', 'CLOSE'],
+    2: ['CHANGE', 'CHOOSE', 'CREATE', 'COUPLE', 'CORNER'],
+    3: ['CHICKEN', 'COMPANY', 'CONTROL', 'COMPARE', 'COLLEGE'],
+    4: ['COMPUTER', 'CONTINUE', 'CHILDREN', 'CALENDAR', 'CREATIVE'],
+    5: ['CHOCOLATE', 'CHRISTMAS', 'CELEBRATE', 'CHALLENGE', 'COMMUNITY']
+  },
+  'D': {
+    1: ['DANCE', 'DREAM', 'DRINK', 'DRIVE', 'DEATH'],
+    2: ['DINNER', 'DOUBLE', 'DANGER', 'DECIDE', 'DIRECT'],
+    3: ['DEVELOP', 'DISPLAY', 'DELIVER', 'DIVORCE', 'DESTROY'],
+    4: ['DAUGHTER', 'DECISION', 'DISCOVER', 'DOWNLOAD', 'DELIVERY'],
+    5: ['DANGEROUS', 'DEPARTMENT', 'DEVELOPMENT', 'DISCUSSION', 'DESCRIPTION']
+  },
+  'E': {
+    1: ['EARLY', 'EARTH', 'ENJOY', 'EVERY', 'EXTRA'],
+    2: ['ENERGY', 'ENOUGH', 'ELEVEN', 'EXPERT', 'ESCAPE'],
+    3: ['EVENING', 'EXAMPLE', 'EXPLAIN', 'EXPLORE', 'EMOTION'],
+    4: ['ELEPHANT', 'ELEVATOR', 'ELECTION', 'EXERCISE', 'EVERYONE'],
+    5: ['EDUCATION', 'EMERGENCY', 'EQUIPMENT', 'EXCELLENT', 'EVERYTHING']
+  },
+  'F': {
+    1: ['FRUIT', 'FRESH', 'FRONT', 'FIRST', 'FIGHT'],
+    2: ['FAMILY', 'FINGER', 'FOLLOW', 'FRIEND', 'FROZEN'],
+    3: ['FREEDOM', 'FISHING', 'FASHION', 'FEATURE', 'FOREIGN'],
+    4: ['FACEBOOK', 'FINISHED', 'FESTIVAL', 'FOOTBALL', 'FUNCTION'],
+    5: ['FANTASTIC', 'FURNITURE', 'FORBIDDEN', 'FORMATION', 'FORTABLE']
+  },
+  'G': {
+    1: ['GLASS', 'GREEN', 'GREAT', 'GROUP', 'GUESS'],
+    2: ['GARDEN', 'GROUND', 'GOLDEN', 'GUITAR', 'GLOBAL'],
+    3: ['GENERAL', 'GROWING', 'GEORGIA', 'GALLERY', 'GROCERY'],
+    4: ['GENERATE', 'GRAPHICS', 'GRADUATE', 'GEOMETRY', 'GRACEFUL'],
+    5: ['GEOGRAPHY', 'GUARANTEE', 'GATHERING', 'GOVERNMENT', 'GENERATOR']
+  },
+  'H': {
+    1: ['HAPPY', 'HOUSE', 'HEART', 'HORSE', 'HEAVY'],
+    2: ['HEALTH', 'HAPPEN', 'HUNGRY', 'HONEST', 'HIDDEN'],
+    3: ['HISTORY', 'HOLIDAY', 'HELPFUL', 'HARMONY', 'HARVEST'],
+    4: ['HOSPITAL', 'HOMEWORK', 'HARDWARE', 'HEADLINE', 'HUMANITY'],
+    5: ['HAPPINESS', 'HAMBURGER', 'HALLOWEEN', 'HIGHLIGHT', 'HISTOGRAM']
+  },
+  'I': {
+    1: ['INDIA', 'IMAGE', 'ISSUE', 'IDEAL', 'INNER'],
+    2: ['INDEED', 'ISLAND', 'INCOME', 'INSIDE', 'IMPACT'],
+    3: ['IMPROVE', 'INITIAL', 'INSTEAD', 'IMAGINE', 'INVOLVE'],
+    4: ['INTERNET', 'INCREASE', 'INTEREST', 'INNOCENT', 'INDUSTRY'],
+    5: ['IMPORTANT', 'INTERVIEW', 'INFLUENCE', 'INVISIBLE', 'IMMEDIATE']
+  },
+  'J': {
+    1: ['JAPAN', 'JOINT', 'JUICE', 'JUDGE', 'JEANS'],
+    2: ['JUNIOR', 'JUNGLE', 'JERSEY', 'JEWISH', 'JACKET'],
+    3: ['JOURNEY', 'JUSTICE', 'JEALOUS', 'JACKSON', 'JANUARY'],
+    4: ['JAPANESE', 'JUDGMENT', 'JEWELLERY', 'JOKINGLY', 'JUVENILE'],
+    5: ['JURISDICTION', 'JOURNALISM', 'JAVASCRIPT', 'JEOPARDIZE', 'JABBERWOCKY']
+  },
+  'K': {
+    1: ['KEEPS', 'KNIFE', 'KNOCK', 'KNOWN', 'KENYA'],
+    2: ['KILLED', 'KITCHEN', 'KOREAN', 'KIDNEY', 'KEEPER'],
+    3: ['KEYBOARD', 'KINGDOM', 'KNOWING', 'KINDRED', 'KANSAS'],
+    4: ['KNOWLEDGE', 'KINDHEART', 'KINDERGARTEN'],
+    5: ['KALEIDOSCOPE', 'KNOWLEDGEABLE']
+  },
+  'L': {
+    1: ['LIGHT', 'LEARN', 'LARGE', 'LEVEL', 'LOCAL'],
+    2: ['LISTEN', 'LETTER', 'LITTLE', 'LIVING', 'LEADER'],
+    3: ['LIBRARY', 'LEATHER', 'LOOKING', 'LOGICAL', 'LAPTOP'],
+    4: ['LANGUAGE', 'LOCATION', 'LEARNING', 'LABORATORY', 'LIFETIME'],
+    5: ['LITERATURE', 'LEADERSHIP', 'LOCOMOTIVE', 'LIGHTHOUSE', 'LEGISLATION']
+  },
+  'M': {
+    1: ['MUSIC', 'MONEY', 'MOUSE', 'MONTH', 'MAGIC'],
+    2: ['MARKET', 'MOMENT', 'MOTHER', 'MOVING', 'MENTAL'],
+    3: ['MACHINE', 'MESSAGE', 'MEETING', 'MANAGER', 'MEDICAL'],
+    4: ['MAGAZINE', 'MORNING', 'MATERIAL', 'MEMORIAL', 'MOUNTAIN'],
+    5: ['MAGNIFICENT', 'MANAGEMENT', 'MATHEMATICS', 'MECHANICAL', 'METROPOLIS']
+  },
+  'N': {
+    1: ['NIGHT', 'NORTH', 'NEVER', 'NEEDS', 'NOISE'],
+    2: ['NATURE', 'NORMAL', 'NOTICE', 'NEARBY', 'NOBODY'],
+    3: ['NETWORK', 'NOTHING', 'NUCLEAR', 'NATURAL', 'NERVOUS'],
+    4: ['NATIONAL', 'NEGATIVE', 'NOTEBOOK', 'NEIGHBOR', 'NUMEROUS'],
+    5: ['NECESSARY', 'NIGHTMARE', 'NEWSPAPER', 'NUTRITION', 'NAVIGATION']
+  },
+  'O': {
+    1: ['OTHER', 'OFTEN', 'OCEAN', 'OWNER', 'ORDER'],
+    2: ['OFFICE', 'ONLINE', 'ORANGE', 'OBJECT', 'OUTPUT'],
+    3: ['OPERATE', 'OUTDOOR', 'OPINION', 'OBVIOUS', 'OFFICER'],
+    4: ['ORIGINAL', 'ORDINARY', 'ORGANIZE', 'OFFICIAL', 'OPPOSITE'],
+    5: ['OPERATION', 'OBJECTIVE', 'OTHERWISE', 'OPERATION', 'ORCHESTRA']
+  },
+  'P': {
+    1: ['PARTY', 'PHONE', 'PLACE', 'PLANT', 'POWER'],
+    2: ['PEOPLE', 'PICTURE', 'PLEASE', 'POLICY', 'PARENT'],
+    3: ['PROGRAM', 'PERFECT', 'PROBLEM', 'PROJECT', 'PRIVATE'],
+    4: ['POSITION', 'POSSIBLE', 'PERSONAL', 'PHYSICAL', 'PRACTICE'],
+    5: ['POLITICAL', 'PRESIDENT', 'PROFESSOR', 'PRINCIPAL', 'PURCHASED']
+  },
+  'Q': {
+    1: ['QUICK', 'QUIET', 'QUOTE', 'QUEEN', 'QUEST'],
+    2: ['QUES', 'QUALITY', 'QUARTER', 'QUILTED', 'QUIVER'],
+    3: ['QUESTION', 'QUICKLY', 'QUANTUM', 'QUALIFY', 'QUARREL'],
+    4: ['QUANTITY', 'QUARTERS', 'QUENCHED', 'QUOTIENT', 'QUIETUDE'],
+    5: ['QUESTIONS', 'QUARTERLY', 'QUADRATIC', 'QUOTATION', 'QUINTUPLE']
+  },
+  'R': {
+    1: ['RIGHT', 'RADIO', 'READY', 'REACH', 'ROUND'],
+    2: ['RECENT', 'RATHER', 'REASON', 'RESULT', 'RETURN'],
+    3: ['RESPOND', 'RESPECT', 'REQUIRE', 'REGULAR', 'RECEIVE'],
+    4: ['RESEARCH', 'REMEMBER', 'REGISTER', 'REPUBLIC', 'RESPONSE'],
+    5: ['REPRESENT', 'RECOGNIZE', 'RECOMMEND', 'REFERENCE', 'RECEPTION']
+  },
+  'S': {
+    1: ['SMALL', 'SORRY', 'STONE', 'SLEEP', 'SMILE'],
+    2: ['SCHOOL', 'SHOULD', 'SYSTEM', 'SECOND', 'SIMPLE'],
+    3: ['SUPPORT', 'SPECIAL', 'SERVICE', 'SUGGEST', 'SUBJECT'],
+    4: ['STANDARD', 'STRATEGY', 'SECURITY', 'SHOULDER', 'SOFTWARE'],
+    5: ['SOMETHING', 'SOMETIMES', 'STRUCTURE', 'SITUATION', 'STATEMENT']
+  },
+  'T': {
+    1: ['TODAY', 'THINK', 'TABLE', 'TRADE', 'TRIAL'],
+    2: ['THOUGH', 'TRAVEL', 'TRYING', 'TURKEY', 'TURNED'],
+    3: ['THROUGH', 'THOUGHT', 'TEACHER', 'TONIGHT', 'TROUBLE'],
+    4: ['TOGETHER', 'TRAINING', 'TERMINAL', 'TRANSFER', 'THINKING'],
+    5: ['TECHNOLOGY', 'TREATMENT', 'TELEPHONE', 'TRADITION', 'THEREFORE']
+  },
+  'U': {
+    1: ['UNDER', 'UNTIL', 'USING', 'UPPER', 'UNION'],
+    2: ['UNLESS', 'UNIQUE', 'UPDATE', 'USEFUL', 'UNITED'],
+    3: ['USUALLY', 'UNKNOWN', 'UPGRADE', 'ULTIMATE', 'UNUSUAL'],
+    4: ['UNIVERSE', 'UMBRELLA', 'UNSIGNED', 'ULTIMATE', 'UPCOMING'],
+    5: ['UNDERSTAND', 'UNIVERSITY', 'UNLIMITED', 'UNDERLYING', 'UNEXPECTED']
+  },
+  'V': {
+    1: ['VALUE', 'VIDEO', 'VISIT', 'VOICE', 'VIRUS'],
+    2: ['VISUAL', 'VOLUME', 'VARIES', 'VIEWER', 'VALLEY'],
+    3: ['VERSION', 'VEHICLE', 'VIRTUAL', 'VILLAGE', 'VAMPIRE'],
+    4: ['VACATION', 'VACATION', 'VALUABLE', 'VERTICAL', 'VICINITY'],
+    5: ['VEGETABLE', 'VOCABULARY', 'VOLUNTEER', 'VERSATILE', 'VENEZUELA']
+  },
+  'W': {
+    1: ['WATER', 'WORLD', 'WHITE', 'WATCH', 'WOMEN'],
+    2: ['WINDOW', 'WINTER', 'WEIGHT', 'WONDER', 'WIZARD'],
+    3: ['WEBSITE', 'WESTERN', 'WARNING', 'WELCOME', 'WITHOUT'],
+    4: ['WHATEVER', 'WITHDRAW', 'WORKSHOP', 'WONDERFUL', 'WONDERFUL'],
+    5: ['WATERMELON', 'WONDERFUL', 'WISCONSIN', 'WAREHOUSE', 'WALLPAPER']
+  },
+  'X': {
+    1: ['XEROX'],
+    2: ['XYLEM', 'XENON'],
+    3: ['XYLOPHONE'],
+    4: ['XEROGRAPHY'],
+    5: ['XANTHOPHYLL']
+  },
+  'Y': {
+    1: ['YOUNG', 'YEARS', 'YACHT', 'YOUTH', 'YIELD'],
+    2: ['YELLOW', 'YONDER', 'YEARLY', 'YOGURT', 'YAWNED'],
+    3: ['YOURSELF', 'YESTERDAY', 'YEARNING', 'YOUTHFUL'],
+    4: ['YELLOWISH', 'YODELLING'],
+    5: ['YELLOWSTONE']
+  },
+  'Z': {
+    1: ['ZEBRA', 'ZEROS', 'ZONES'],
+    2: ['ZIPPER', 'ZOMBIE', 'ZAPPED'],
+    3: ['ZEALAND', 'ZESTFUL', 'ZOOLOGY'],
+    4: ['ZEPPELIN', 'ZUCCHINI'],
+    5: ['ZIMBABWE', 'ZOOLOGICAL']
+  }
+};
+
+// Get words for a given starting letter and difficulty
+function getWordsForLetter(letter: string, difficulty: number): string[] {
+  const letterDict = WORD_DICTIONARY[letter.toUpperCase()];
+  if (!letterDict) return [];
+  
+  const words = letterDict[difficulty] || [];
+  return words.length > 0 ? words : (letterDict[1] || []);
+}
+
+// Scramble a word's letters
+function scrambleWord(word: string): string[] {
+  const letters = word.split('');
+  // Fisher-Yates shuffle
+  for (let i = letters.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [letters[i], letters[j]] = [letters[j], letters[i]];
+  }
+  return letters;
+}
+
+// Get difficulty level based on score
+function getDifficultyLevel(score: number): number {
+  if (score < 10) return 1;
+  if (score < 25) return 2;
+  if (score < 45) return 3;
+  if (score < 70) return 4;
+  return 5;
+}
 
 export const useWordGame = create<WordGameState>()(
   subscribeWithSelector((set, get) => ({
@@ -63,28 +292,30 @@ export const useWordGame = create<WordGameState>()(
     timeLeft: INITIAL_TIME,
     benchmarkScore: INITIAL_BENCHMARK,
     validWords: [],
-    faceDownCards: [],
-    pickedCards: [],
-    availableCards: [],
-    selectedCards: [],
-    currentWord: [],
+    
+    tutorialWord: "",
+    tutorialScrambled: [],
+    tutorialSolution: [],
+    tutorialCompleted: false,
+    
+    availableLetters: [],
+    selectedLetter: null,
+    
+    currentWord: "",
+    scrambledLetters: [],
+    solutionProgress: [],
+    
+    difficultyLevel: 1,
 
     initializeGame: () => {
-      const cards = generateRandomLetters(FACE_DOWN_POOL_SIZE);
-      const faceDownCards = cards.map(card => ({
-        ...card,
-        isPicked: false
-      }));
       set({
-        gamePhase: "picking",
+        gamePhase: "ready",
         score: 0,
         timeLeft: INITIAL_TIME,
         validWords: [],
-        faceDownCards,
-        pickedCards: [],
-        availableCards: [],
-        selectedCards: [],
-        benchmarkScore: INITIAL_BENCHMARK
+        tutorialCompleted: false,
+        selectedLetter: null,
+        difficultyLevel: 1
       });
     },
 
@@ -93,149 +324,144 @@ export const useWordGame = create<WordGameState>()(
       initializeGame();
     },
 
-    pickFaceDownCard: (cardId: string) => {
-      const { faceDownCards, pickedCards } = get();
+    startTutorial: () => {
+      const tutorialWord = TUTORIAL_WORDS[Math.floor(Math.random() * TUTORIAL_WORDS.length)];
+      const scrambled = scrambleWord(tutorialWord);
       
-      if (pickedCards.length >= HAND_SIZE) return;
-      
-      const card = faceDownCards.find(c => c.id === cardId);
-      if (!card || card.isPicked) return;
-
-      // Mark the card as picked in the grid
-      const updatedFaceDownCards = faceDownCards.map(c => 
-        c.id === cardId ? { ...c, isPicked: true } : c
-      );
-      
-      // Add to picked cards list
-      const newPickedCards = [...pickedCards, { id: card.id, letter: card.letter }];
-
       set({
-        faceDownCards: updatedFaceDownCards,
-        pickedCards: newPickedCards
-      });
-
-      // Automatically start playing when hand is full
-      if (newPickedCards.length >= HAND_SIZE) {
-        setTimeout(() => {
-          const { startPlaying } = get();
-          startPlaying();
-        }, 500); // Small delay for animation
-      }
-    },
-
-    startPlaying: () => {
-      const { pickedCards } = get();
-      set({
-        gamePhase: "playing",
-        availableCards: pickedCards,
-        pickedCards: [],
-        currentWord: []
+        gamePhase: "tutorial",
+        tutorialWord,
+        tutorialScrambled: scrambled,
+        tutorialSolution: []
       });
     },
 
-    addLetterToWord: (cardId: string) => {
-      const { availableCards, currentWord } = get();
-      const card = availableCards.find(c => c.id === cardId);
-      if (!card) return;
-
-      set({
-        currentWord: [...currentWord, card.letter]
-      });
-    },
-
-    removeLetterFromWord: (index: number) => {
-      const { currentWord } = get();
-      set({
-        currentWord: currentWord.filter((_, i) => i !== index)
-      });
-    },
-
-    clearCurrentWord: () => {
-      set({ currentWord: [] });
-    },
-
-    submitCurrentWord: async () => {
-      const { currentWord, submitWord } = get();
-      const word = currentWord.join('');
-      const success = await submitWord(word);
-      if (success) {
-        set({ currentWord: [] });
-      }
-      return success;
-    },
-
-    selectCard: (cardId: string) => {
-      const { availableCards, selectedCards } = get();
+    clickTutorialLetter: (letter: string, index: number) => {
+      const { tutorialSolution, tutorialScrambled, tutorialWord } = get();
       
-      if (selectedCards.length >= 14) return;
+      // Don't allow clicking already used letters
+      if (tutorialSolution.includes(`${index}`)) return;
       
-      const card = availableCards.find(c => c.id === cardId);
-      if (!card) return;
-
-      set({
-        availableCards: availableCards.filter(c => c.id !== cardId),
-        selectedCards: [...selectedCards, card]
-      });
-    },
-
-    deselectCard: (cardId: string) => {
-      const { selectedCards, availableCards } = get();
+      const newSolution = [...tutorialSolution, `${index}`];
+      set({ tutorialSolution: newSolution });
       
-      const card = selectedCards.find(c => c.id === cardId);
-      if (!card) return;
-
-      set({
-        selectedCards: selectedCards.filter(c => c.id !== cardId),
-        availableCards: [...availableCards, card]
-      });
-    },
-
-    submitWord: async (word: string) => {
-      const { validWords, availableCards } = get();
-      
-      
-      // Check if word can be formed from available cards
-      const wordLetters = word.split('');
-      const usedCards: LetterCard[] = [];
-      const remainingAvailable = [...availableCards];
-      
-      for (const letter of wordLetters) {
-        const cardIndex = remainingAvailable.findIndex(c => c.letter === letter);
-        if (cardIndex === -1) {
-          return false;
+      // Check if tutorial is complete
+      if (newSolution.length === tutorialWord.length) {
+        const solutionWord = newSolution.map(idx => tutorialScrambled[parseInt(idx)]).join('');
+        if (solutionWord === tutorialWord) {
+          setTimeout(() => {
+            const { finishTutorial } = get();
+            finishTutorial();
+          }, 1000);
         }
-        usedCards.push(remainingAvailable[cardIndex]);
-        remainingAvailable.splice(cardIndex, 1);
       }
+    },
 
+    clearTutorialProgress: () => {
+      set({ tutorialSolution: [] });
+    },
+
+    finishTutorial: () => {
+      set({ tutorialCompleted: true });
+      const { startLetterSelection } = get();
+      startLetterSelection();
+    },
+
+    startLetterSelection: () => {
+      const letters = generateRandomLetters(6);
+      set({
+        gamePhase: "selecting",
+        availableLetters: letters,
+        selectedLetter: null
+      });
+    },
+
+    selectStartingLetter: (letter: string) => {
+      set({ selectedLetter: letter });
+      const { startUnscrambling } = get();
+      setTimeout(() => startUnscrambling(), 500);
+    },
+
+    startUnscrambling: () => {
+      const { selectedLetter, score } = get();
+      if (!selectedLetter) return;
       
-      // Validate word
-      const isWordValid = isValidWord(word);
+      const difficulty = getDifficultyLevel(score);
+      const words = getWordsForLetter(selectedLetter, difficulty);
       
-      if (!isWordValid) {
-        return false;
+      if (words.length === 0) {
+        // Fallback to basic words if none found
+        const fallback = getWordsForLetter(selectedLetter, 1);
+        if (fallback.length === 0) {
+          const { startLetterSelection } = get();
+          startLetterSelection();
+          return;
+        }
       }
-
-      // Word is valid! Update game state
       
-      const points = word.length;
-      const timeBonus = points * 5;
+      const availableWords = words.length > 0 ? words : getWordsForLetter(selectedLetter, 1);
+      const word = availableWords[Math.floor(Math.random() * availableWords.length)];
+      const scrambled = scrambleWord(word);
       
-      // Generate new cards to replace used ones
-      const newCards = generateRandomLetters(usedCards.length);
+      set({
+        gamePhase: "unscrambling",
+        currentWord: word,
+        scrambledLetters: scrambled,
+        solutionProgress: [],
+        difficultyLevel: difficulty
+      });
+    },
+
+    clickLetter: (letter: string, index: number) => {
+      const { solutionProgress } = get();
       
-      set(state => ({
-        score: state.score + points,
-        timeLeft: Math.min(state.timeLeft + timeBonus, INITIAL_TIME + 60), // Cap at 3 minutes
-        validWords: [...validWords, word],
-        availableCards: [...remainingAvailable, ...newCards]
-      }));
+      // Don't allow clicking already used letters
+      if (solutionProgress.includes(`${index}`)) return;
+      
+      const newProgress = [...solutionProgress, `${index}`];
+      set({ solutionProgress: newProgress });
+    },
 
-      // Play success sound
-      const { playSuccess } = useAudio.getState();
-      playSuccess();
+    clearProgress: () => {
+      set({ solutionProgress: [] });
+    },
 
-      return true;
+    submitSolution: () => {
+      const { solutionProgress, scrambledLetters, currentWord, addScore, addTime, validWords } = get();
+      
+      if (solutionProgress.length !== currentWord.length) return false;
+      
+      const solution = solutionProgress.map(idx => scrambledLetters[parseInt(idx)]).join('');
+      
+      if (solution === currentWord && isValidWord(solution)) {
+        // Correct solution!
+        const points = solution.length;
+        const timeBonus = points * 5;
+        
+        addScore(points);
+        addTime(timeBonus);
+        
+        set({ validWords: [...validWords, solution] });
+        
+        // Play success sound
+        const { playSuccess } = useAudio.getState();
+        playSuccess();
+        
+        // Generate next word
+        setTimeout(() => {
+          const { generateNextWord } = get();
+          generateNextWord();
+        }, 1000);
+        
+        return true;
+      }
+      
+      return false;
+    },
+
+    generateNextWord: () => {
+      const { startLetterSelection } = get();
+      startLetterSelection();
     },
 
     tick: () => {
@@ -254,7 +480,7 @@ export const useWordGame = create<WordGameState>()(
 
     addTime: (seconds: number) => {
       set(state => ({ 
-        timeLeft: Math.min(state.timeLeft + seconds, INITIAL_TIME + 60) 
+        timeLeft: Math.min(state.timeLeft + seconds, INITIAL_TIME + 60) // Cap at 3 minutes
       }));
     },
 

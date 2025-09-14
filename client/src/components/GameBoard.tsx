@@ -1,27 +1,27 @@
 import { useEffect } from "react";
-import { LetterCard } from "./LetterCard";
-import { WordForming } from "./WordForming";
 import { useWordGame } from "../lib/stores/useWordGame";
+import { TutorialPhase } from "./TutorialPhase";
+import { LetterSelection } from "./LetterSelection";
+import { WordUnscramble } from "./WordUnscramble";
 
 export function GameBoard() {
   const {
-    availableCards,
-    selectedCards,
+    gamePhase,
     timeLeft,
-    addLetterToWord,
     tick
   } = useWordGame();
 
-  // Timer effect
+  // Timer effect - only run during active gameplay phases
   useEffect(() => {
     if (timeLeft <= 0) return;
+    if (gamePhase === "ready" || gamePhase === "ended") return;
 
     const timer = setInterval(() => {
       tick();
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [timeLeft, tick]);
+  }, [timeLeft, tick, gamePhase]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -31,34 +31,20 @@ export function GameBoard() {
 
   return (
     <div className="space-y-8">
-      {/* Timer */}
-      <div className="text-center">
-        <div className={`text-6xl font-bold ${timeLeft <= 30 ? 'text-red-500' : 'text-blue-600'}`}>
-          {formatTime(timeLeft)}
+      {/* Timer - Show during active gameplay */}
+      {(gamePhase === "selecting" || gamePhase === "unscrambling") && (
+        <div className="text-center">
+          <div className={`text-6xl font-bold ${timeLeft <= 30 ? 'text-red-500 animate-pulse' : 'text-blue-600'}`}>
+            {formatTime(timeLeft)}
+          </div>
+          <p className="text-gray-600 mt-2">Time remaining</p>
         </div>
-        <p className="text-gray-600 mt-2">Time remaining</p>
-      </div>
+      )}
 
-      {/* Word Formation */}
-      <WordForming />
-
-
-      {/* Available Letters */}
-      <div className="bg-white rounded-lg p-6 shadow-lg">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">
-          Your Letters - Click to Add to Word
-        </h3>
-        <div className="grid grid-cols-7 md:grid-cols-10 lg:grid-cols-14 gap-3">
-          {availableCards.map((card) => (
-            <LetterCard
-              key={card.id}
-              card={card}
-              onClick={() => addLetterToWord(card.id)}
-              disabled={false}
-            />
-          ))}
-        </div>
-      </div>
+      {/* Render appropriate component based on game phase */}
+      {gamePhase === "tutorial" && <TutorialPhase />}
+      {gamePhase === "selecting" && <LetterSelection />}
+      {gamePhase === "unscrambling" && <WordUnscramble />}
     </div>
   );
 }
