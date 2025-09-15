@@ -432,7 +432,10 @@ export const useWordGame = create<WordGameState>()(
 
       if (solutionProgress.length !== currentWord.length) return false;
 
-      const solution = solutionProgress.map(idx => scrambledLetters[parseInt(idx)]).join('');
+      // Handle mixed array: first element is the starting letter, rest are indices
+      const solution = solutionProgress.map((item, index) => {
+        return index === 0 ? item : scrambledLetters[parseInt(item)];
+      }).join('');
 
       if (solution === currentWord && isValidWord(solution)) {
         // Correct solution!
