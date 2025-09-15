@@ -78,19 +78,19 @@ function WordUnscramble() {
         <div className="flex flex-wrap gap-4 justify-center">
           {scrambledLetters.map((letter, index) => {
             const isUsed = solutionProgress.includes(`${index}`);
-            const isStartingLetter = letter === selectedLetter;
-            
-            // Don't render the starting letter at all
-            if (isStartingLetter) return null;
+            // Disable the first occurrence of the starting letter (since it's already placed)
+            const isStartingLetterFirstOccurrence = letter === selectedLetter && 
+              scrambledLetters.findIndex(l => l === selectedLetter) === index;
+            const isDisabled = isUsed || isStartingLetterFirstOccurrence;
             
             return (
               <button
                 key={index}
                 onClick={() => handleLetterClick(letter, index)}
-                disabled={isUsed}
+                disabled={isDisabled}
                 className={`
                   w-16 h-16 rounded-lg font-bold text-xl transition-all duration-200 shadow-lg
-                  ${isUsed 
+                  ${isDisabled 
                     ? 'bg-gray-300 text-gray-500 cursor-not-allowed transform scale-95' 
                     : 'bg-green-500 text-white hover:bg-green-600 hover:scale-105 active:scale-95 cursor-pointer'
                   }
