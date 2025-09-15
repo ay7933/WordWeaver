@@ -25,6 +25,7 @@ function WordUnscramble() {
     submitSolution();
   };
 
+
   return (
     <div className="space-y-8">
       {/* Current Solution Progress */}
@@ -35,8 +36,9 @@ function WordUnscramble() {
             <p className="text-gray-500 text-center">Click the letters below to unscramble the word</p>
           ) : (
             <div className="flex flex-wrap gap-2 justify-center">
-              {solutionProgress.map((letterIndex, index) => {
-                const letter = scrambledLetters[parseInt(letterIndex)];
+              {solutionProgress.map((item, index) => {
+                // First element is the starting letter (actual letter), rest are indices
+                const letter = index === 0 ? item : scrambledLetters[parseInt(item)];
                 return (
                   <div
                     key={index}
@@ -76,14 +78,17 @@ function WordUnscramble() {
         <div className="flex flex-wrap gap-4 justify-center">
           {scrambledLetters.map((letter, index) => {
             const isUsed = solutionProgress.includes(`${index}`);
+            const isStartingLetter = letter === selectedLetter;
+            const isDisabled = isUsed || isStartingLetter;
+            
             return (
               <button
                 key={index}
                 onClick={() => handleLetterClick(letter, index)}
-                disabled={isUsed}
+                disabled={isDisabled}
                 className={`
                   w-16 h-16 rounded-lg font-bold text-xl transition-all duration-200 shadow-lg
-                  ${isUsed 
+                  ${isDisabled 
                     ? 'bg-gray-300 text-gray-500 cursor-not-allowed transform scale-95' 
                     : 'bg-green-500 text-white hover:bg-green-600 hover:scale-105 active:scale-95 cursor-pointer'
                   }
