@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import { generateRandomLetters } from "../letterGenerator";
-import { isValidWord } from "../wordDictionary";
+import { isValidWord, getWordsByStartingLetter, getLettersWithMinWordCount } from "../wordDictionary";
+import { selectWordAndScramble, adaptDifficultyTier, generateGameSeed } from "../difficulty";
+import { DifficultyTier, DifficultyMetrics } from "../difficulty/types";
 import { useAudio } from "./useAudio";
 
 export type GamePhase = "ready" | "tutorial" | "selecting" | "unscrambling" | "ended";
@@ -35,8 +37,13 @@ interface WordGameState {
   solutionProgress: string[]; // Player's current solution attempt
   isSubmitting: boolean; // Prevent multiple submissions
 
-  // Difficulty progression
-  difficultyLevel: number; // Current difficulty level (1-5)
+  // AI-based difficulty system
+  difficultyTier: DifficultyTier; // Current difficulty tier (easy/medium/hard)
+  difficultyMetrics: DifficultyMetrics | null; // Metrics for last word
+  sessionId: string; // Session ID for deterministic seeding
+  round: number; // Current round number
+  lastRoundScore: number; // Score before current round for adaptive difficulty
+  lastRoundTime: number; // Time before current round for adaptive difficulty
 
   // Actions
   initializeGame: () => void;
@@ -70,203 +77,33 @@ const INITIAL_TIME = 120; // 2 minutes
 const INITIAL_BENCHMARK = 50; // Initial benchmark score
 const TUTORIAL_WORDS = ["HELP", "GAME", "PLAY", "WORD", "LEARN"];
 
-// Word dictionary organized by starting letter and difficulty
-const WORD_DICTIONARY: Record<string, Record<number, string[]>> = {
-  'A': {
-    1: ['APPLE', 'ABOUT', 'AFTER', 'AGAIN', 'ALONE'],
-    2: ['ANIMAL', 'AROUND', 'ALMOST', 'ALWAYS', 'ANSWER'],
-    3: ['ANOTHER', 'AMAZING', 'AWESOME', 'ATTEMPT', 'ACADEMY'],
-    4: ['ABSOLUTE', 'ADORABLE', 'ADVANCED', 'ABSTRACT', 'ACQUIRED'],
-    5: ['ADVENTURE', 'ALGORITHM', 'ASTRONAUT', 'ADVANTAGE', 'AUTOMATIC']
-  },
-  'B': {
-    1: ['BRAIN', 'BREAD', 'BRING', 'BUILD', 'BEACH'],
-    2: ['BETTER', 'BEFORE', 'BECOME', 'BEHIND', 'BRANCH'],
-    3: ['BROTHER', 'BETWEEN', 'BALANCE', 'BENEFIT', 'BREATHE'],
-    4: ['BUSINESS', 'BIRTHDAY', 'TOGETHER', 'BREAKFAST', 'BEAUTIFUL'],
-    5: ['BUTTERFLY', 'BREAKDOWN', 'BASKETBALL', 'BREAKTHROUGH', 'BLACKBOARD']
-  },
-  'C': {
-    1: ['CHAIR', 'CHILD', 'CLOUD', 'CLEAN', 'CLOSE'],
-    2: ['CHANGE', 'CHOOSE', 'CREATE', 'COUPLE', 'CORNER'],
-    3: ['CHICKEN', 'COMPANY', 'CONTROL', 'COMPARE', 'COLLEGE'],
-    4: ['COMPUTER', 'CONTINUE', 'CHILDREN', 'CALENDAR', 'CREATIVE'],
-    5: ['CHOCOLATE', 'CHRISTMAS', 'CELEBRATE', 'CHALLENGE', 'COMMUNITY']
-  },
-  'D': {
-    1: ['DANCE', 'DREAM', 'DRINK', 'DRIVE', 'DEATH'],
-    2: ['DINNER', 'DOUBLE', 'DANGER', 'DECIDE', 'DIRECT'],
-    3: ['DEVELOP', 'DISPLAY', 'DELIVER', 'DIVORCE', 'DESTROY'],
-    4: ['DAUGHTER', 'DECISION', 'DISCOVER', 'DOWNLOAD', 'DELIVERY'],
-    5: ['DANGEROUS', 'DEPARTMENT', 'DEVELOPMENT', 'DISCUSSION', 'DESCRIPTION']
-  },
-  'E': {
-    1: ['EARLY', 'EARTH', 'ENJOY', 'EVERY', 'EXTRA'],
-    2: ['ENERGY', 'ENOUGH', 'ELEVEN', 'EXPERT', 'ESCAPE'],
-    3: ['EVENING', 'EXAMPLE', 'EXPLAIN', 'EXPLORE', 'EMOTION'],
-    4: ['ELEPHANT', 'ELEVATOR', 'ELECTION', 'EXERCISE', 'EVERYONE'],
-    5: ['EDUCATION', 'EMERGENCY', 'EQUIPMENT', 'EXCELLENT', 'EVERYTHING']
-  },
-  'F': {
-    1: ['FRUIT', 'FRESH', 'FRONT', 'FIRST', 'FIGHT'],
-    2: ['FAMILY', 'FINGER', 'FOLLOW', 'FRIEND', 'FROZEN'],
-    3: ['FREEDOM', 'FISHING', 'FASHION', 'FEATURE', 'FOREIGN'],
-    4: ['FACEBOOK', 'FINISHED', 'FESTIVAL', 'FOOTBALL', 'FUNCTION'],
-    5: ['FANTASTIC', 'FURNITURE', 'FORBIDDEN', 'FORMATION', 'FORTABLE']
-  },
-  'G': {
-    1: ['GLASS', 'GREEN', 'GREAT', 'GROUP', 'GUESS'],
-    2: ['GARDEN', 'GROUND', 'GOLDEN', 'GUITAR', 'GLOBAL'],
-    3: ['GENERAL', 'GROWING', 'GEORGIA', 'GALLERY', 'GROCERY'],
-    4: ['GENERATE', 'GRAPHICS', 'GRADUATE', 'GEOMETRY', 'GRACEFUL'],
-    5: ['GEOGRAPHY', 'GUARANTEE', 'GATHERING', 'GOVERNMENT', 'GENERATOR']
-  },
-  'H': {
-    1: ['HAPPY', 'HOUSE', 'HEART', 'HORSE', 'HEAVY'],
-    2: ['HEALTH', 'HAPPEN', 'HUNGRY', 'HONEST', 'HIDDEN'],
-    3: ['HISTORY', 'HOLIDAY', 'HELPFUL', 'HARMONY', 'HARVEST'],
-    4: ['HOSPITAL', 'HOMEWORK', 'HARDWARE', 'HEADLINE', 'HUMANITY'],
-    5: ['HAPPINESS', 'HAMBURGER', 'HALLOWEEN', 'HIGHLIGHT', 'HISTOGRAM']
-  },
-  'I': {
-    1: ['INDIA', 'IMAGE', 'ISSUE', 'IDEAL', 'INNER'],
-    2: ['INDEED', 'ISLAND', 'INCOME', 'INSIDE', 'IMPACT'],
-    3: ['IMPROVE', 'INITIAL', 'INSTEAD', 'IMAGINE', 'INVOLVE'],
-    4: ['INTERNET', 'INCREASE', 'INTEREST', 'INNOCENT', 'INDUSTRY'],
-    5: ['IMPORTANT', 'INTERVIEW', 'INFLUENCE', 'INVISIBLE', 'IMMEDIATE']
-  },
-  'J': {
-    1: ['JAPAN', 'JOINT', 'JUICE', 'JUDGE', 'JEANS'],
-    2: ['JUNIOR', 'JUNGLE', 'JERSEY', 'JEWISH', 'JACKET'],
-    3: ['JOURNEY', 'JUSTICE', 'JEALOUS', 'JACKSON', 'JANUARY'],
-    4: ['JAPANESE', 'JUDGMENT', 'JEWELLERY', 'JOKINGLY', 'JUVENILE'],
-    5: ['JURISDICTION', 'JOURNALISM', 'JAVASCRIPT', 'JEOPARDIZE', 'JABBERWOCKY']
-  },
-  'K': {
-    1: ['KEEPS', 'KNIFE', 'KNOCK', 'KNOWN', 'KENYA'],
-    2: ['KILLED', 'KITCHEN', 'KOREAN', 'KIDNEY', 'KEEPER'],
-    3: ['KEYBOARD', 'KINGDOM', 'KNOWING', 'KINDRED', 'KANSAS'],
-    4: ['KNOWLEDGE', 'KINDHEART', 'KINDERGARTEN'],
-    5: ['KALEIDOSCOPE', 'KNOWLEDGEABLE']
-  },
-  'L': {
-    1: ['LIGHT', 'LEARN', 'LARGE', 'LEVEL', 'LOCAL'],
-    2: ['LISTEN', 'LETTER', 'LITTLE', 'LIVING', 'LEADER'],
-    3: ['LIBRARY', 'LEATHER', 'LOOKING', 'LOGICAL', 'LAPTOP'],
-    4: ['LANGUAGE', 'LOCATION', 'LEARNING', 'LABORATORY', 'LIFETIME'],
-    5: ['LITERATURE', 'LEADERSHIP', 'LOCOMOTIVE', 'LIGHTHOUSE', 'LEGISLATION']
-  },
-  'M': {
-    1: ['MUSIC', 'MONEY', 'MOUSE', 'MONTH', 'MAGIC'],
-    2: ['MARKET', 'MOMENT', 'MOTHER', 'MOVING', 'MENTAL'],
-    3: ['MACHINE', 'MESSAGE', 'MEETING', 'MANAGER', 'MEDICAL'],
-    4: ['MAGAZINE', 'MORNING', 'MATERIAL', 'MEMORIAL', 'MOUNTAIN'],
-    5: ['MAGNIFICENT', 'MANAGEMENT', 'MATHEMATICS', 'MECHANICAL', 'METROPOLIS']
-  },
-  'N': {
-    1: ['NIGHT', 'NORTH', 'NEVER', 'NEEDS', 'NOISE'],
-    2: ['NATURE', 'NORMAL', 'NOTICE', 'NEARBY', 'NOBODY'],
-    3: ['NETWORK', 'NOTHING', 'NUCLEAR', 'NATURAL', 'NERVOUS'],
-    4: ['NATIONAL', 'NEGATIVE', 'NOTEBOOK', 'NEIGHBOR', 'NUMEROUS'],
-    5: ['NECESSARY', 'NIGHTMARE', 'NEWSPAPER', 'NUTRITION', 'NAVIGATION']
-  },
-  'O': {
-    1: ['OTHER', 'OFTEN', 'OCEAN', 'OWNER', 'ORDER'],
-    2: ['OFFICE', 'ONLINE', 'ORANGE', 'OBJECT', 'OUTPUT'],
-    3: ['OPERATE', 'OUTDOOR', 'OPINION', 'OBVIOUS', 'OFFICER'],
-    4: ['ORIGINAL', 'ORDINARY', 'ORGANIZE', 'OFFICIAL', 'OPPOSITE'],
-    5: ['OPERATION', 'OBJECTIVE', 'OTHERWISE', 'OPERATION', 'ORCHESTRA']
-  },
-  'P': {
-    1: ['PARTY', 'PHONE', 'PLACE', 'PLANT', 'POWER'],
-    2: ['PEOPLE', 'PICTURE', 'PLEASE', 'POLICY', 'PARENT'],
-    3: ['PROGRAM', 'PERFECT', 'PROBLEM', 'PROJECT', 'PRIVATE'],
-    4: ['POSITION', 'POSSIBLE', 'PERSONAL', 'PHYSICAL', 'PRACTICE'],
-    5: ['POLITICAL', 'PRESIDENT', 'PROFESSOR', 'PRINCIPAL', 'PURCHASED']
-  },
-  'Q': {
-    1: ['QUICK', 'QUIET', 'QUOTE', 'QUEEN', 'QUEST'],
-    2: ['QUES', 'QUALITY', 'QUARTER', 'QUILTED', 'QUIVER'],
-    3: ['QUESTION', 'QUICKLY', 'QUANTUM', 'QUALIFY', 'QUARREL'],
-    4: ['QUANTITY', 'QUARTERS', 'QUENCHED', 'QUOTIENT', 'QUIETUDE'],
-    5: ['QUESTIONS', 'QUARTERLY', 'QUADRATIC', 'QUOTATION', 'QUINTUPLE']
-  },
-  'R': {
-    1: ['RIGHT', 'RADIO', 'READY', 'REACH', 'ROUND'],
-    2: ['RECENT', 'RATHER', 'REASON', 'RESULT', 'RETURN'],
-    3: ['RESPOND', 'RESPECT', 'REQUIRE', 'REGULAR', 'RECEIVE'],
-    4: ['RESEARCH', 'REMEMBER', 'REGISTER', 'REPUBLIC', 'RESPONSE'],
-    5: ['REPRESENT', 'RECOGNIZE', 'RECOMMEND', 'REFERENCE', 'RECEPTION']
-  },
-  'S': {
-    1: ['SMALL', 'SORRY', 'STONE', 'SLEEP', 'SMILE'],
-    2: ['SCHOOL', 'SHOULD', 'SYSTEM', 'SECOND', 'SIMPLE'],
-    3: ['SUPPORT', 'SPECIAL', 'SERVICE', 'SUGGEST', 'SUBJECT'],
-    4: ['STANDARD', 'STRATEGY', 'SECURITY', 'SHOULDER', 'SOFTWARE'],
-    5: ['SOMETHING', 'SOMETIMES', 'STRUCTURE', 'SITUATION', 'STATEMENT']
-  },
-  'T': {
-    1: ['TODAY', 'THINK', 'TABLE', 'TRADE', 'TRIAL'],
-    2: ['THOUGH', 'TRAVEL', 'TRYING', 'TURKEY', 'TURNED'],
-    3: ['THROUGH', 'THOUGHT', 'TEACHER', 'TONIGHT', 'TROUBLE'],
-    4: ['TOGETHER', 'TRAINING', 'TERMINAL', 'TRANSFER', 'THINKING'],
-    5: ['TECHNOLOGY', 'TREATMENT', 'TELEPHONE', 'TRADITION', 'THEREFORE']
-  },
-  'U': {
-    1: ['UNDER', 'UNTIL', 'USING', 'UPPER', 'UNION'],
-    2: ['UNLESS', 'UNIQUE', 'UPDATE', 'USEFUL', 'UNITED'],
-    3: ['USUALLY', 'UNKNOWN', 'UPGRADE', 'ULTIMATE', 'UNUSUAL'],
-    4: ['UNIVERSE', 'UMBRELLA', 'UNSIGNED', 'ULTIMATE', 'UPCOMING'],
-    5: ['UNDERSTAND', 'UNIVERSITY', 'UNLIMITED', 'UNDERLYING', 'UNEXPECTED']
-  },
-  'V': {
-    1: ['VALUE', 'VIDEO', 'VISIT', 'VOICE', 'VIRUS'],
-    2: ['VISUAL', 'VOLUME', 'VARIES', 'VIEWER', 'VALLEY'],
-    3: ['VERSION', 'VEHICLE', 'VIRTUAL', 'VILLAGE', 'VAMPIRE'],
-    4: ['VACATION', 'VACATION', 'VALUABLE', 'VERTICAL', 'VICINITY'],
-    5: ['VEGETABLE', 'VOCABULARY', 'VOLUNTEER', 'VERSATILE', 'VENEZUELA']
-  },
-  'W': {
-    1: ['WATER', 'WORLD', 'WHITE', 'WATCH', 'WOMEN'],
-    2: ['WINDOW', 'WINTER', 'WEIGHT', 'WONDER', 'WIZARD'],
-    3: ['WEBSITE', 'WESTERN', 'WARNING', 'WELCOME', 'WITHOUT'],
-    4: ['WHATEVER', 'WITHDRAW', 'WORKSHOP', 'WONDERFUL', 'WONDERFUL'],
-    5: ['WATERMELON', 'WONDERFUL', 'WISCONSIN', 'WAREHOUSE', 'WALLPAPER']
-  },
-  'X': {
-    1: ['XEROX'],
-    2: ['XYLEM', 'XENON'],
-    3: ['XYLOPHONE'],
-    4: ['XEROGRAPHY'],
-    5: ['XANTHOPHYLL']
-  },
-  'Y': {
-    1: ['YOUNG', 'YEARS', 'YACHT', 'YOUTH', 'YIELD'],
-    2: ['YELLOW', 'YONDER', 'YEARLY', 'YOGURT', 'YAWNED'],
-    3: ['YOURSELF', 'YESTERDAY', 'YEARNING', 'YOUTHFUL'],
-    4: ['YELLOWISH', 'YODELLING'],
-    5: ['YELLOWSTONE']
-  },
-  'Z': {
-    1: ['ZEBRA', 'ZEROS', 'ZONES'],
-    2: ['ZIPPER', 'ZOMBIE', 'ZAPPED'],
-    3: ['ZEALAND', 'ZESTFUL', 'ZOOLOGY'],
-    4: ['ZEPPELIN', 'ZUCCHINI'],
-    5: ['ZIMBABWE', 'ZOOLOGICAL']
-  }
-};
-
-// Get words for a given starting letter and difficulty
-function getWordsForLetter(letter: string, difficulty: number): string[] {
-  const letterDict = WORD_DICTIONARY[letter.toUpperCase()];
-  if (!letterDict) return [];
-
-  const words = letterDict[difficulty] || [];
-  return words.length > 0 ? words : (letterDict[1] || []);
+// Generate unique session ID for deterministic seeding
+function generateSessionId(): string {
+  return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 }
 
-// Scramble a word's letters
-function scrambleWord(word: string): string[] {
+// Calculate tier-based scoring multipliers
+function getTierMultiplier(tier: DifficultyTier): number {
+  switch (tier) {
+    case "easy": return 1.0;
+    case "medium": return 1.5;
+    case "hard": return 2.0;
+    default: return 1.0;
+  }
+}
+
+// Calculate tier-based time bonus
+function getTierTimeBonus(tier: DifficultyTier): number {
+  switch (tier) {
+    case "easy": return 2;    // 2 seconds per point
+    case "medium": return 3;  // 3 seconds per point
+    case "hard": return 4;    // 4 seconds per point
+    default: return 2;
+  }
+}
+
+// Simple scramble function for tutorial (not AI-based)
+function scrambleWordSimple(word: string): string[] {
   const letters = word.split('');
   // Fisher-Yates shuffle
   for (let i = letters.length - 1; i > 0; i--) {
@@ -274,15 +111,6 @@ function scrambleWord(word: string): string[] {
     [letters[i], letters[j]] = [letters[j], letters[i]];
   }
   return letters;
-}
-
-// Get difficulty level based on score
-function getDifficultyLevel(score: number): number {
-  if (score < 10) return 1;
-  if (score < 25) return 2;
-  if (score < 45) return 3;
-  if (score < 70) return 4;
-  return 5;
 }
 
 export const useWordGame = create<WordGameState>()(
@@ -307,7 +135,13 @@ export const useWordGame = create<WordGameState>()(
     solutionProgress: [],
     isSubmitting: false,
 
-    difficultyLevel: 1,
+    // AI-based difficulty system state
+    difficultyTier: "easy",
+    difficultyMetrics: null,
+    sessionId: generateSessionId(),
+    round: 0,
+    lastRoundScore: 0,
+    lastRoundTime: INITIAL_TIME,
 
     initializeGame: () => {
       set({
@@ -317,7 +151,12 @@ export const useWordGame = create<WordGameState>()(
         validWords: [],
         tutorialCompleted: false,
         selectedLetter: null,
-        difficultyLevel: 1
+        difficultyTier: "easy",
+        difficultyMetrics: null,
+        sessionId: generateSessionId(),
+        round: 0,
+        lastRoundScore: 0,
+        lastRoundTime: INITIAL_TIME
       });
     },
 
@@ -328,7 +167,7 @@ export const useWordGame = create<WordGameState>()(
 
     startTutorial: () => {
       const tutorialWord = TUTORIAL_WORDS[Math.floor(Math.random() * TUTORIAL_WORDS.length)];
-      const scrambled = scrambleWord(tutorialWord);
+      const scrambled = scrambleWordSimple(tutorialWord);
 
       set({
         gamePhase: "tutorial",
@@ -370,7 +209,9 @@ export const useWordGame = create<WordGameState>()(
     },
 
     startLetterSelection: () => {
+      // Generate 6 random letters (the function already ensures good distribution)
       const letters = generateRandomLetters(6);
+      
       set({
         gamePhase: "selecting",
         availableLetters: letters,
@@ -385,33 +226,85 @@ export const useWordGame = create<WordGameState>()(
     },
 
     startUnscrambling: () => {
-      const { selectedLetter, score } = get();
+      const { selectedLetter, difficultyTier, sessionId, round, score, timeLeft, lastRoundScore, lastRoundTime, benchmarkScore } = get();
       if (!selectedLetter) return;
 
-      const difficulty = getDifficultyLevel(score);
-      const words = getWordsForLetter(selectedLetter, difficulty);
+      // Determine target difficulty tier based on performance
+      const elapsedTime = lastRoundTime - timeLeft;
+      const scoreGained = score - lastRoundScore;
+      const adaptedTier = adaptDifficultyTier(
+        difficultyTier,
+        scoreGained,
+        elapsedTime,
+        benchmarkScore / 10, // Benchmark per round estimate
+        10 // Expected time per round
+      );
 
-      if (words.length === 0) {
-        // Fallback to basic words if none found
-        const fallback = getWordsForLetter(selectedLetter, 1);
-        if (fallback.length === 0) {
+      try {
+        // Get candidate words for the selected starting letter
+        const candidateWords = getWordsByStartingLetter(selectedLetter);
+        
+        if (candidateWords.length === 0) {
+          console.warn(`No words found for letter ${selectedLetter}, falling back to letter selection`);
           const { startLetterSelection } = get();
           startLetterSelection();
           return;
         }
+
+        // Use AI-based difficulty engine to select word and generate scramble
+        const wordWithDifficulty = selectWordAndScramble(
+          candidateWords,
+          selectedLetter,
+          adaptedTier,
+          sessionId,
+          round
+        );
+
+        console.log('Selected word with difficulty:', {
+          word: wordWithDifficulty.word,
+          tier: wordWithDifficulty.tier,
+          metrics: wordWithDifficulty.metrics
+        });
+
+        set({
+          gamePhase: "unscrambling",
+          currentWord: wordWithDifficulty.word,
+          scrambledLetters: wordWithDifficulty.scrambledLetters,
+          solutionProgress: [selectedLetter], // Initialize with the starting letter
+          difficultyTier: wordWithDifficulty.tier,
+          difficultyMetrics: wordWithDifficulty.metrics,
+          round: round + 1,
+          lastRoundScore: score,
+          lastRoundTime: timeLeft
+        });
+      } catch (error) {
+        console.error('Error in difficulty system:', error);
+        // Fallback to simple mode if difficulty system fails
+        const candidateWords = getWordsByStartingLetter(selectedLetter);
+        if (candidateWords.length > 0) {
+          const word = candidateWords[Math.floor(Math.random() * candidateWords.length)];
+          // Follow the same contract as AI path: preserve first letter, scramble the rest
+          const firstLetter = word[0].toUpperCase();
+          const restOfWord = word.slice(1);
+          const scrambledRest = scrambleWordSimple(restOfWord);
+          const scrambled = [firstLetter, ...scrambledRest];
+          
+          set({
+            gamePhase: "unscrambling",
+            currentWord: word,
+            scrambledLetters: scrambled,
+            solutionProgress: [selectedLetter],
+            difficultyTier: "easy",
+            difficultyMetrics: null,
+            round: round + 1,
+            lastRoundScore: score,
+            lastRoundTime: timeLeft
+          });
+        } else {
+          const { startLetterSelection } = get();
+          startLetterSelection();
+        }
       }
-
-      const availableWords = words.length > 0 ? words : getWordsForLetter(selectedLetter, 1);
-      const word = availableWords[Math.floor(Math.random() * availableWords.length)];
-      const scrambled = scrambleWord(word);
-
-      set({
-        gamePhase: "unscrambling",
-        currentWord: word,
-        scrambledLetters: scrambled,
-        solutionProgress: [selectedLetter], // Initialize with the starting letter
-        difficultyLevel: difficulty
-      });
     },
 
     clickLetter: (letter: string, index: number) => {
@@ -489,12 +382,26 @@ export const useWordGame = create<WordGameState>()(
 
         if (canFormWord) {
           console.log('SUCCESS: Valid word accepted!');
-          // Valid solution using available letters!
-          const points = solution.length;
-          const timeBonus = points * 3; // Slightly reduced bonus since any word works
+          // Valid solution using available letters with tier-based scoring!
+          const { difficultyTier } = get();
+          const basePoints = solution.length;
+          const tierMultiplier = getTierMultiplier(difficultyTier);
+          const tierTimeBonus = getTierTimeBonus(difficultyTier);
+          
+          const finalPoints = Math.round(basePoints * tierMultiplier);
+          const finalTimeBonus = basePoints * tierTimeBonus;
 
-          addScore(points);
-          addTime(timeBonus);
+          console.log('Tier-based scoring:', {
+            tier: difficultyTier,
+            basePoints,
+            tierMultiplier,
+            finalPoints,
+            tierTimeBonus,
+            finalTimeBonus
+          });
+
+          addScore(finalPoints);
+          addTime(finalTimeBonus);
 
           set({ validWords: [...validWords, solution] });
 
