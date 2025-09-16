@@ -16,10 +16,142 @@ const GAME_WORD_LIST = [
 // Create the dictionary set from the comprehensive list
 const WORD_DICTIONARY = new Set(GAME_WORD_LIST.map(word => word.toUpperCase()));
 
+// Pre-index words by starting letter for efficient lookup
+const WORDS_BY_LETTER = new Map<string, string[]>();
+
+// Initialize the letter index
+function initializeLetterIndex() {
+  if (WORDS_BY_LETTER.size > 0) return; // Already initialized
+  
+  const letterGroups = new Map<string, Set<string>>();
+  
+  // Group words by first letter
+  for (const word of GAME_WORD_LIST) {
+    const upperWord = word.toUpperCase();
+    const firstLetter = upperWord.charAt(0);
+    
+    if (!letterGroups.has(firstLetter)) {
+      letterGroups.set(firstLetter, new Set());
+    }
+    letterGroups.get(firstLetter)!.add(upperWord);
+  }
+  
+  // Convert sets to sorted arrays and store in map
+  for (const [letter, wordSet] of Array.from(letterGroups)) {
+    const sortedWords: string[] = Array.from(wordSet).sort();
+    WORDS_BY_LETTER.set(letter, sortedWords);
+  }
+}
+
+// Additional pre-indexing by length for optimal performance
+const WORDS_BY_LETTER_AND_LENGTH = new Map<string, Map<number, string[]>>();
+
+function initializeLengthIndex() {
+  if (WORDS_BY_LETTER_AND_LENGTH.size > 0) return; // Already initialized
+  
+  initializeLetterIndex(); // Ensure letter index is ready
+  
+  for (const [letter, words] of Array.from(WORDS_BY_LETTER)) {
+    const lengthGroups = new Map<number, string[]>();
+    
+    for (const word of words) {
+      const length = word.length;
+      if (!lengthGroups.has(length)) {
+        lengthGroups.set(length, []);
+      }
+      lengthGroups.get(length)!.push(word);
+    }
+    
+    WORDS_BY_LETTER_AND_LENGTH.set(letter, lengthGroups);
+  }
+}
+
 export function isValidWord(word: string): boolean {
   return WORD_DICTIONARY.has(word.toUpperCase());
 }
 
 export function getWordCount(): number {
   return WORD_DICTIONARY.size;
+}
+
+/**
+ * Get all words that start with the specified letter
+ * Returns UPPERCASE words, handles duplicates automatically
+ * Performance: <10ms for common letters
+ */
+export function getWordsByStartingLetter(letter: string): string[] {
+  initializeLetterIndex();
+  
+  const upperLetter = letter.toUpperCase();
+  return WORDS_BY_LETTER.get(upperLetter) || [];
+}
+
+/**
+ * Get words by starting letter filtered by length
+ * Useful for performance optimization when targeting specific word lengths
+ */
+export function getWordsByStartingLetterAndLength(letter: string, length: number): string[] {
+  initializeLengthIndex();
+  
+  const upperLetter = letter.toUpperCase();
+  const letterGroup = WORDS_BY_LETTER_AND_LENGTH.get(upperLetter);
+  
+  if (!letterGroup) return [];
+  return letterGroup.get(length) || [];
+}
+
+/**
+ * Get words by starting letter within a length range
+ * Useful for difficulty-based word selection
+ */
+export function getWordsByStartingLetterInRange(
+  letter: string, 
+  minLength: number, 
+  maxLength: number
+): string[] {
+  const words = getWordsByStartingLetter(letter);
+  return words.filter(word => word.length >= minLength && word.length <= maxLength);
+}
+
+/**
+ * Get statistics about available words for a letter
+ * Useful for ensuring sufficient word pool for difficulty tiers
+ */
+export function getLetterWordStats(letter: string): {
+  total: number;
+  byLength: Record<number, number>;
+  averageLength: number;
+} {
+  const words = getWordsByStartingLetter(letter);
+  const byLength: Record<number, number> = {};
+  let totalLength = 0;
+  
+  for (const word of words) {
+    const length = word.length;
+    byLength[length] = (byLength[length] || 0) + 1;
+    totalLength += length;
+  }
+  
+  return {
+    total: words.length,
+    byLength,
+    averageLength: words.length > 0 ? totalLength / words.length : 0
+  };
+}
+
+/**
+ * Get all available starting letters with sufficient word counts
+ * Useful for generating the 6 face-up cards with good word pools
+ */
+export function getLettersWithMinWordCount(minCount: number = 50): string[] {
+  initializeLetterIndex();
+  
+  const validLetters: string[] = [];
+  for (const [letter, words] of Array.from(WORDS_BY_LETTER)) {
+    if (words.length >= minCount) {
+      validLetters.push(letter);
+    }
+  }
+  
+  return validLetters.sort();
 }
