@@ -33,6 +33,7 @@ interface WordGameState {
   currentWord: string; // The target word to unscramble
   scrambledLetters: string[]; // The scrambled word letters
   solutionProgress: string[]; // Player's current solution attempt
+  isSubmitting: boolean; // Prevent multiple submissions
 
   // Difficulty progression
   difficultyLevel: number; // Current difficulty level (1-5)
@@ -304,6 +305,7 @@ export const useWordGame = create<WordGameState>()(
     currentWord: "",
     scrambledLetters: [],
     solutionProgress: [],
+    isSubmitting: false,
 
     difficultyLevel: 1,
 
@@ -428,22 +430,49 @@ export const useWordGame = create<WordGameState>()(
     },
 
     submitSolution: () => {
-      const { solutionProgress, scrambledLetters, currentWord, addScore, addTime, validWords, selectedLetter } = get();
+      const { solutionProgress, scrambledLetters, currentWord, addScore, addTime, validWords, selectedLetter, isSubmitting } = get();
+
+      // Prevent multiple submissions
+      if (isSubmitting) {
+        console.log('Already submitting, ignoring duplicate click');
+        return false;
+      }
+
+      set({ isSubmitting: true });
+
+      console.log('Submit attempt:', {
+        solutionProgress,
+        scrambledLetters,
+        selectedLetter,
+        currentWord
+      });
 
       // Must have at least 3 letters to be a valid word
-      if (solutionProgress.length < 3) return false;
+      if (solutionProgress.length < 3) {
+        console.log('Failed: too short', solutionProgress.length);
+        set({ isSubmitting: false });
+        return false;
+      }
 
       // Handle mixed array: first element is the starting letter, rest are indices
       const solution = solutionProgress.map((item, index) => {
         return index === 0 ? item : scrambledLetters[parseInt(item)];
       }).join('');
 
+      console.log('Formed solution word:', solution);
+
       // Check if this is a valid word (don't require it to match the target word)
-      if (isValidWord(solution)) {
+      const isWordValid = isValidWord(solution);
+      console.log('Is word valid?', isWordValid, 'for word:', solution);
+      
+      if (isWordValid) {
         // Verify the letters used are actually available
         const allAvailableLetters = [selectedLetter, ...scrambledLetters];
         const solutionLetters = solution.split('');
         const availableLettersCopy = [...allAvailableLetters];
+        
+        console.log('Available letters:', allAvailableLetters);
+        console.log('Solution letters needed:', solutionLetters);
         
         // Check if we can form this word from available letters
         const canFormWord = solutionLetters.every(letter => {
@@ -452,10 +481,14 @@ export const useWordGame = create<WordGameState>()(
             availableLettersCopy.splice(index, 1); // Remove used letter
             return true;
           }
+          console.log('Cannot find letter:', letter, 'in remaining:', availableLettersCopy);
           return false;
         });
 
+        console.log('Can form word?', canFormWord);
+
         if (canFormWord) {
+          console.log('SUCCESS: Valid word accepted!');
           // Valid solution using available letters!
           const points = solution.length;
           const timeBonus = points * 3; // Slightly reduced bonus since any word works
@@ -469,16 +502,22 @@ export const useWordGame = create<WordGameState>()(
           const { playSuccess } = useAudio.getState();
           playSuccess();
 
-          // Generate next word
+          // Generate next word and reset submission flag
           setTimeout(() => {
             const { generateNextWord } = get();
             generateNextWord();
+            set({ isSubmitting: false });
           }, 1000);
 
           return true;
+        } else {
+          console.log('Failed: cannot form word from available letters');
         }
+      } else {
+        console.log('Failed: word not in dictionary');
       }
 
+      set({ isSubmitting: false });
       return false;
     },
 
