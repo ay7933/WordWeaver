@@ -428,36 +428,55 @@ export const useWordGame = create<WordGameState>()(
     },
 
     submitSolution: () => {
-      const { solutionProgress, scrambledLetters, currentWord, addScore, addTime, validWords } = get();
+      const { solutionProgress, scrambledLetters, currentWord, addScore, addTime, validWords, selectedLetter } = get();
 
-      if (solutionProgress.length !== currentWord.length) return false;
+      // Must have at least 3 letters to be a valid word
+      if (solutionProgress.length < 3) return false;
 
       // Handle mixed array: first element is the starting letter, rest are indices
       const solution = solutionProgress.map((item, index) => {
         return index === 0 ? item : scrambledLetters[parseInt(item)];
       }).join('');
 
-      if (solution === currentWord && isValidWord(solution)) {
-        // Correct solution!
-        const points = solution.length;
-        const timeBonus = points * 5;
+      // Check if this is a valid word (don't require it to match the target word)
+      if (isValidWord(solution)) {
+        // Verify the letters used are actually available
+        const allAvailableLetters = [selectedLetter, ...scrambledLetters];
+        const solutionLetters = solution.split('');
+        const availableLettersCopy = [...allAvailableLetters];
+        
+        // Check if we can form this word from available letters
+        const canFormWord = solutionLetters.every(letter => {
+          const index = availableLettersCopy.indexOf(letter);
+          if (index !== -1) {
+            availableLettersCopy.splice(index, 1); // Remove used letter
+            return true;
+          }
+          return false;
+        });
 
-        addScore(points);
-        addTime(timeBonus);
+        if (canFormWord) {
+          // Valid solution using available letters!
+          const points = solution.length;
+          const timeBonus = points * 3; // Slightly reduced bonus since any word works
 
-        set({ validWords: [...validWords, solution] });
+          addScore(points);
+          addTime(timeBonus);
 
-        // Play success sound
-        const { playSuccess } = useAudio.getState();
-        playSuccess();
+          set({ validWords: [...validWords, solution] });
 
-        // Generate next word
-        setTimeout(() => {
-          const { generateNextWord } = get();
-          generateNextWord();
-        }, 1000);
+          // Play success sound
+          const { playSuccess } = useAudio.getState();
+          playSuccess();
 
-        return true;
+          // Generate next word
+          setTimeout(() => {
+            const { generateNextWord } = get();
+            generateNextWord();
+          }, 1000);
+
+          return true;
+        }
       }
 
       return false;
