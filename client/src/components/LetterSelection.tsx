@@ -7,7 +7,7 @@ export function LetterSelection() {
     selectedLetter, 
     selectStartingLetter,
     score,
-    difficultyLevel 
+    difficultyTier
   } = useWordGame();
   const { playHit } = useAudio();
 
@@ -30,7 +30,7 @@ export function LetterSelection() {
             <div className="text-sm text-gray-600">Current Score</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-purple-600">Level {difficultyLevel}</div>
+            <div className="text-2xl font-bold text-purple-600 capitalize">{difficultyTier}</div>
             <div className="text-sm text-gray-600">Difficulty</div>
           </div>
         </div>
@@ -108,18 +108,28 @@ export function LetterSelection() {
       {/* Difficulty Indicator */}
       <div className="bg-white rounded-lg p-4 shadow-sm">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-gray-700">Difficulty Level</span>
-          <span className="text-sm font-bold text-purple-600">Level {difficultyLevel}</span>
+          <span className="text-sm font-medium text-gray-700">Current Difficulty</span>
+          <span className={`text-sm font-bold capitalize px-2 py-1 rounded ${
+            difficultyTier === 'easy' ? 'text-green-600 bg-green-100' :
+            difficultyTier === 'medium' ? 'text-yellow-600 bg-yellow-100' :
+            'text-red-600 bg-red-100'
+          }`}>
+            {difficultyTier}
+          </span>
         </div>
         <div className="w-full bg-gray-200 rounded-full h-2">
           <div
-            className="bg-gradient-to-r from-green-500 via-yellow-500 to-red-500 h-2 rounded-full transition-all duration-300"
-            style={{ width: `${(difficultyLevel / 5) * 100}%` }}
+            className={`h-2 rounded-full transition-all duration-300 ${
+              difficultyTier === 'easy' ? 'bg-green-500 w-1/3' :
+              difficultyTier === 'medium' ? 'bg-yellow-500 w-2/3' :
+              'bg-red-500 w-full'
+            }`}
           />
         </div>
         <div className="flex justify-between text-xs text-gray-500 mt-1">
-          <span>Beginner</span>
-          <span>Expert</span>
+          <span>Easy</span>
+          <span>Medium</span>
+          <span>Hard</span>
         </div>
       </div>
     </div>
