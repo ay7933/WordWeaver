@@ -143,19 +143,19 @@ const MAX_LEVEL = 11; // Level 11 = Insane mode
 const COMBO_MAX_MULTIPLIER = 5.0;
 const RARE_LETTERS = ['Q', 'X', 'Z', 'J', 'K']; // Less common letters
 
-// Slower progression XP thresholds - takes longer to level up
+// Slightly slower progression XP thresholds - just a little longer to level up
 const LEVEL_XP_THRESHOLDS = [
-  0,    // Level 1
-  100,  // Level 2  (was 30)
-  250,  // Level 3  (was 70)
-  450,  // Level 4  (was 120)
-  700,  // Level 5  (was 180)
-  1000, // Level 6  (was 250)
-  1350, // Level 7  (was 330)
-  1750, // Level 8  (was 420)
-  2200, // Level 9  (was 520)
-  2700, // Level 10 (was 650)
-  3250  // Level 11 (was 800)
+  0,   // Level 1
+  50,  // Level 2  (was 30, about 5 medium words)
+  120, // Level 3  (was 70)
+  210, // Level 4  (was 120)
+  320, // Level 5  (was 180)
+  450, // Level 6  (was 250)
+  600, // Level 7  (was 330)
+  770, // Level 8  (was 420)
+  960, // Level 9  (was 520)
+  1170,// Level 10 (was 650)
+  1400 // Level 11 (was 800)
 ];
 
 // Get XP required to reach a specific level
