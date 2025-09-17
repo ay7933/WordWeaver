@@ -65,11 +65,11 @@ export const RARITY_COLORS: Record<PowerUpRarity, string> = {
   legendary: "#F59E0B"   // Orange/Gold
 };
 
-// XP level to unlock rarity tiers
+// XP level to unlock rarity tiers (adjusted for max level 11)
 export const RARITY_UNLOCK_LEVELS: Record<PowerUpRarity, number> = {
   common: 1,
   uncommon: 3,
-  rare: 6,
-  epic: 10,
-  legendary: 15
+  rare: 5,
+  epic: 8,
+  legendary: 10
 };

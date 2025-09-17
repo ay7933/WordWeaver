@@ -32,7 +32,7 @@ export function GameStats() {
         {/* Benchmark Progress */}
         <div className="text-center">
           <div className="text-3xl font-bold text-green-600">{benchmarkScore}</div>
-          <div className="text-gray-600">50% Benchmark</div>
+          <div className="text-gray-600">Target Score</div>
           <div className="mt-2">
             <div className="w-full bg-gray-200 rounded-full h-2">
               <div
@@ -41,7 +41,7 @@ export function GameStats() {
               />
             </div>
             <div className="text-sm text-gray-500 mt-1">
-              {progressPercentage.toFixed(1)}% of benchmark
+              {progressPercentage.toFixed(1)}% of target
             </div>
           </div>
         </div>
@@ -63,7 +63,7 @@ export function GameStats() {
                 key={index}
                 className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium"
               >
-                {word} ({word.length} pts)
+                {word}
               </span>
             ))}
           </div>

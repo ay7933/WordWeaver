@@ -1,6 +1,6 @@
 // Power-up definitions organized by rarity
 
-import { PowerUp } from "./types";
+import { PowerUp, RARITY_UNLOCK_LEVELS } from "./types";
 
 export const POWER_UPS: PowerUp[] = [
   // ===== COMMON POWER-UPS =====
@@ -62,7 +62,7 @@ export const POWER_UPS: PowerUp[] = [
   {
     id: "time_extension_bonus",
     name: "Time Extension Bonus",
-    description: "Each letter gives +7 seconds instead of +5 for next few words",
+    description: "Adds +2 seconds per letter for next 3 words",
     rarity: "uncommon",
     icon: "⚡",
     effect: {
@@ -120,7 +120,7 @@ export const POWER_UPS: PowerUp[] = [
   {
     id: "rare_letter_multiplier",
     name: "Rare Letter Multiplier",
-    description: "Words with rare letters (Q, X, Z, J) give +50% points next round",
+    description: "Words with rare letters (Q, X, Z, J, K) give +50% points for next 3 words",
     rarity: "rare",
     icon: "💎",
     effect: {
@@ -145,7 +145,7 @@ export const POWER_UPS: PowerUp[] = [
   {
     id: "word_preview",
     name: "Word Preview",
-    description: "Briefly shows correct scrambled arrangement for 2 seconds",
+    description: "Briefly shows the correct word order for 2 seconds",
     rarity: "epic",
     icon: "👁️",
     effect: {
@@ -244,13 +244,6 @@ export function getPowerUpById(id: string) {
 
 export function getAvailablePowerUps(level: number) {
   return POWER_UPS.filter(powerUp => {
-    const unlockLevel = {
-      common: 1,
-      uncommon: 3,
-      rare: 6,
-      epic: 10,
-      legendary: 15
-    }[powerUp.rarity];
-    return level >= unlockLevel;
+    return level >= RARITY_UNLOCK_LEVELS[powerUp.rarity];
   });
 }
