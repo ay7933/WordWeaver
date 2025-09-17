@@ -1,0 +1,47 @@
+Perfect! We can organize the power-ups into **rarity tiers** so that higher-level or more impactful abilities are **rarer**, while simpler ones are **common**. I’ll also add a few extra power-ups to make the system richer.
+
+---
+
+### **Power-Up Rarity Groups for WordWeaver**
+
+| Rarity Tier | Power-Up            | Description                                                  |
+| ----------- | ------------------- | ------------------------------------------------------------ |
+| **Common**  | Extra Time (+5–10s) | Adds a few seconds to the timer. Easy to use, low impact.    |
+| **Common**  | Shuffle Assistance  | Re-shuffles scrambled letters to make spotting words easier. |
+| **Common**  | Undo Letter         | Undo one wrong letter click in the current word.             |
+| **Common**  | Combo Saver         | Maintains streak even if a word is missed.                   |
+
+\| **Uncommon** | Letter Reveal / Hint | Reveals 1–2 letters of the current word. |
+\| **Uncommon** | Time Extension per Letter Bonus | Each letter gives +6–7 seconds instead of +5 for next few words. |
+\| **Uncommon** | Skip Word | Skip a particularly hard word without penalty. |
+\| **Uncommon** | Freeze Timer | Pause the timer for 5–10 seconds. |
+
+\| **Rare** | Score Multiplier | Temporary x1.5–2 score for next 3 words. |
+\| **Rare** | Double XP | Next word earns double XP, accelerating leveling. |
+\| **Rare** | Rare Letter Multiplier | Words with rare letters (Q, X, Z, J) give +50% points next round. |
+\| **Rare** | Automatic Letter Grouping | Highlights potential letter clusters for easier word recognition. |
+
+\| **Epic** | Word Preview | Briefly shows correct scrambled arrangement for 1 second. |
+\| **Epic** | Instant Power-Up Refresh | Resets all power-up cooldowns, allowing immediate reuse of another power-up. |
+\| **Epic** | Score Shield | Protects current score streak from being broken by a missed word. |
+\| **Epic** | Bonus Word Challenge | Temporarily spawns a high-value bonus word for extra points if solved. |
+
+\| **Legendary** | Mega Time Boost (+20s) | Large time bonus for critical situations. |
+\| **Legendary** | Ultimate Combo Multiplier | Temporarily multiplies score by 3–4x for next few words. |
+\| **Legendary** | Power-Up Amplifier | Enhances all other active power-ups for next 3 words (e.g., double duration/effect). |
+\| **Legendary** | Guaranteed Rare Word | Next word is guaranteed to contain rare letters for high scoring. |
+
+---
+
+### **Notes on Implementation**
+
+* **Common → Legendary**: Rarity corresponds to **effectiveness and game impact**.
+* Rarer power-ups should **unlock at higher XP levels** or appear less frequently.
+* You can also **randomize power-up offerings** when a player reaches a level, weighted by rarity (common = 50%, uncommon = 25%, rare = 15%, epic = 7%, legendary = 3%).
+* Use **visual cues** (color, icon, or glow) to indicate rarity to players.
+
+---
+
+If you want, I can **update the AI prompt** so your agent will implement **XP-based level unlocks with rarity-based power-ups**, including weighted selection and UI feedback.
+
+Do you want me to do that?

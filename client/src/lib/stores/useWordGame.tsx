@@ -118,7 +118,7 @@ interface WordGameState {
   trackWordComplexity: (wordLength: number, letters: string[]) => void;
 }
 
-const INITIAL_TIME = 120; // 2 minutes
+const INITIAL_TIME = 60; // 1 minute
 const INITIAL_BENCHMARK = 50; // Initial benchmark score
 const TUTORIAL_WORDS = ["HELP", "GAME", "PLAY", "WORD", "LEARN"];
 
@@ -700,7 +700,7 @@ export const useWordGame = create<WordGameState>()(
 
     addTime: (seconds: number) => {
       set(state => ({ 
-        timeLeft: Math.min(state.timeLeft + seconds, INITIAL_TIME + 60) // Cap at 3 minutes
+        timeLeft: Math.min(state.timeLeft + seconds, INITIAL_TIME + 30) // Cap at 1.5 minutes
       }));
     },
 
