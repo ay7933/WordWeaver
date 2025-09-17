@@ -1,0 +1,89 @@
+Perfect — if you want **WordWeaver** to feel even faster and more arcade-like, here’s an upgraded tuning with **shorter XP levels, a 1-minute timer, and an “Insane” level** at the very top. 🚀
+
+---
+
+## **1️⃣ Timer Settings (Faster Pace)**
+
+* **Base timer:** 60 seconds
+* **Bonus per valid word:**
+
+  * Easy: +3 seconds per letter
+  * Medium: +4 seconds per letter
+  * Hard: +5 seconds per letter
+  * Insane: +6 seconds per letter
+* **Cap:** Timer can never exceed 90 seconds (keeps tension high).
+
+---
+
+## **2️⃣ XP & Level Progression (Shorter Intervals)**
+
+Levels should fly by at first so players feel hooked, but ramp up quickly into challenge mode:
+
+| Level           | Total XP Needed | Unlocks / Changes                                                                                                |
+| --------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 1               | 0               | Start, 6 easy letters                                                                                            |
+| 2               | 30              | Unlock common power-up                                                                                           |
+| 3               | 70              | Introduce medium words                                                                                           |
+| 4               | 120             | Unlock uncommon power-ups                                                                                        |
+| 5               | 180             | More medium words, light scramble increase                                                                       |
+| 6               | 250             | Unlock rare power-ups                                                                                            |
+| 7               | 330             | Hard words appear, more letter scrambling                                                                        |
+| 8               | 420             | Unlock epic power-ups                                                                                            |
+| 9               | 520             | Higher scramble derangement                                                                                      |
+| 10              | 650             | Unlock legendary power-ups                                                                                       |
+| **11 (Insane)** | **800**         | “Insane Mode”: mostly long words (7–10+), rare letters, highest scramble difficulty, leaderboard bragging rights |
+
+**XP Rewards per word:**
+
+* Easy = 5 XP + 1 XP per letter
+* Medium = 8 XP + 2 XP per letter
+* Hard = 12 XP + 3 XP per letter
+* Insane = 20 XP + 5 XP per letter
+
+---
+
+## **3️⃣ Difficulty Scaling**
+
+* **Easy:** 3–4 letters, no rare letters, minimal scramble
+* **Medium:** 4–6 letters, moderate scramble
+* **Hard:** 6–8 letters, includes rare letters (Q, Z, J, X), higher scramble complexity
+* **Insane:** 8–12 letters, heavy scramble, rare letters almost guaranteed, AI chooses words that are **maximally confusing but still possible**
+
+---
+
+## **4️⃣ Power-Up Frequency (Revised for Speed)**
+
+* **Every level up → immediate power-up choice** (instead of waiting multiple levels)
+* Common → Levels 2–3
+* Uncommon → Levels 4–5
+* Rare → Levels 6–7
+* Epic → Level 8–9
+* Legendary → Level 10
+* **Insane → unique “Mythic” power-up unlocked only here** (e.g., *Word Freeze* → timer stops for 5s after each valid word)
+
+---
+
+## **5️⃣ Score System**
+
+* Score = word length × difficulty multiplier
+
+  * Easy: ×1
+  * Medium: ×1.5
+  * Hard: ×2
+  * Insane: ×3
+* Leaderboard benchmark: Top 50% score updated dynamically
+
+---
+
+✅ **Summary for Fast Arcade Style**
+
+* **1 minute timer** base, max 90s cap
+* **XP levels every \~50–100 XP** → frequent dopamine hits
+* **Insane mode at Level 11** for elite players
+* **Power-ups every level up** instead of staggered
+* **Word difficulty escalates faster** (hard words show up by level 7)
+
+---
+
+👉 Question for you:
+Do you want me to design the **exact power-ups for the “Insane / Mythic tier”**, so reaching that level feels like a big reward?

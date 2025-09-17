@@ -137,39 +137,49 @@ const INITIAL_TIME = 60; // 1 minute
 const INITIAL_BENCHMARK = 50; // Initial benchmark score
 const TUTORIAL_WORDS = ["HELP", "GAME", "PLAY", "WORD", "LEARN"];
 
-// Progression system constants
-const MAX_LEVEL = 50;
-const BASE_XP_REQUIREMENT = 100; // XP needed for level 2
-const XP_GROWTH_FACTOR = 1.2; // XP requirement multiplies by this each level
+// Arcade-style progression system constants
+const MAX_LEVEL = 11; // Level 11 = Insane mode
 const COMBO_MAX_MULTIPLIER = 5.0;
 const RARE_LETTERS = ['Q', 'X', 'Z', 'J', 'K']; // Less common letters
 
-// Level progression helper functions
-function getXpRequiredForLevel(level: number): number {
-  if (level <= 1) return 0;
-  return Math.floor(BASE_XP_REQUIREMENT * Math.pow(XP_GROWTH_FACTOR, level - 2));
-}
+// Arcade-style XP thresholds for faster progression
+const LEVEL_XP_THRESHOLDS = [
+  0,   // Level 1
+  30,  // Level 2
+  70,  // Level 3 
+  120, // Level 4
+  180, // Level 5
+  250, // Level 6
+  330, // Level 7
+  420, // Level 8
+  520, // Level 9
+  650, // Level 10
+  800  // Level 11 (Insane)
+];
 
+// Get XP required to reach a specific level
 function getTotalXpRequiredForLevel(level: number): number {
-  let total = 0;
-  for (let i = 2; i <= level; i++) {
-    total += getXpRequiredForLevel(i);
-  }
-  return total;
+  if (level <= 1) return 0;
+  if (level >= MAX_LEVEL) return LEVEL_XP_THRESHOLDS[MAX_LEVEL - 1]; // Fix off-by-one error
+  return LEVEL_XP_THRESHOLDS[level - 1];
 }
 
+// Get XP needed for next level from current level
+function getXpRequiredForLevel(level: number): number {
+  if (level >= MAX_LEVEL) return 0;
+  const currentLevelXp = getTotalXpRequiredForLevel(level);
+  const nextLevelXp = getTotalXpRequiredForLevel(level + 1);
+  return nextLevelXp - currentLevelXp;
+}
+
+// Get current level from total XP
 function getLevelFromTotalXp(totalXp: number): number {
-  let level = 1;
-  let requiredXp = 0;
-  
-  while (level < MAX_LEVEL) {
-    const nextLevelXp = getXpRequiredForLevel(level + 1);
-    if (requiredXp + nextLevelXp > totalXp) break;
-    requiredXp += nextLevelXp;
-    level++;
+  for (let level = MAX_LEVEL; level >= 1; level--) {
+    if (totalXp >= getTotalXpRequiredForLevel(level)) {
+      return level;
+    }
   }
-  
-  return level;
+  return 1;
 }
 
 // Initialize achievements
@@ -257,11 +267,11 @@ function createInitialAchievements(): Achievement[] {
       unlocked: false
     },
     {
-      id: 'level_25',
-      name: 'Word Master',
-      description: 'Reach level 25',
+      id: 'level_11_insane',
+      name: 'Insane Master',
+      description: 'Reach level 11 (Insane Mode)',
       icon: '🎯',
-      requirement: 25,
+      requirement: 11,
       currentProgress: 0,
       unlocked: false
     }
@@ -273,23 +283,25 @@ function generateSessionId(): string {
   return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 }
 
-// Calculate tier-based scoring multipliers
+// Arcade-style scoring multipliers  
 function getTierMultiplier(tier: DifficultyTier): number {
   switch (tier) {
     case "easy": return 1.0;
     case "medium": return 1.5;
     case "hard": return 2.0;
+    case "insane": return 3.0;  // New insane tier multiplier
     default: return 1.0;
   }
 }
 
-// Calculate tier-based time bonus
+// Arcade-style time bonuses per letter
 function getTierTimeBonus(tier: DifficultyTier): number {
   switch (tier) {
-    case "easy": return 2;    // 2 seconds per point
-    case "medium": return 3;  // 3 seconds per point
-    case "hard": return 4;    // 4 seconds per point
-    default: return 2;
+    case "easy": return 3;    // 3 seconds per letter
+    case "medium": return 4;  // 4 seconds per letter
+    case "hard": return 5;    // 5 seconds per letter
+    case "insane": return 6;  // 6 seconds per letter
+    default: return 3;
   }
 }
 
@@ -318,7 +330,7 @@ export const useWordGame = create<WordGameState>()(
     experience: 0,
     totalExperience: 0,
     maxLevel: MAX_LEVEL,
-    xpRequiredForNextLevel: BASE_XP_REQUIREMENT,
+    xpRequiredForNextLevel: getXpRequiredForLevel(1),
     
     // Gamification features state
     streak: 0,
@@ -651,10 +663,18 @@ export const useWordGame = create<WordGameState>()(
           // Track word complexity for achievements
           trackWordComplexity(solution.length, solution.split(''));
           
-          // Award experience points (base points + bonus for difficulty + combo)
-          const experienceGained = Math.round(
-            comboPoints + (tierMultiplier - 1) * 5 + (comboMultiplier - 1) * 3
-          );
+          // Arcade-style XP rewards per difficulty
+          const getArcadeXpReward = (tier: DifficultyTier, wordLength: number): number => {
+            switch (tier) {
+              case "easy": return 5 + (1 * wordLength);     // 5 XP + 1 XP per letter
+              case "medium": return 8 + (2 * wordLength);   // 8 XP + 2 XP per letter
+              case "hard": return 12 + (3 * wordLength);    // 12 XP + 3 XP per letter
+              case "insane": return 20 + (5 * wordLength);  // 20 XP + 5 XP per letter
+              default: return 5 + wordLength;
+            }
+          };
+          
+          const experienceGained = getArcadeXpReward(difficultyTier, solution.length);
           addExperience(experienceGained);
           
           // Update streak and combo system
@@ -740,7 +760,7 @@ export const useWordGame = create<WordGameState>()(
 
     addTime: (seconds: number) => {
       set(state => ({ 
-        timeLeft: Math.min(state.timeLeft + seconds, INITIAL_TIME + 30) // Cap at 1.5 minutes
+        timeLeft: Math.min(state.timeLeft + seconds, 90) // Arcade-style 90 second cap
       }));
     },
 

@@ -52,7 +52,8 @@ export function getFixedTierThresholds(): TierThresholds {
   return {
     easy: { min: 0, max: 0.3 },      // Reduced easy range to 30%
     medium: { min: 0.3, max: 0.65 }, // Expanded medium range, higher floor
-    hard: { min: 0.65, max: 1 }      // More accessible hard tier
+    hard: { min: 0.65, max: 0.85 },  // High threshold for hard
+    insane: { min: 0.85, max: 1 }    // Extremely difficult words
   };
 }
 
@@ -64,7 +65,8 @@ export function getFixedTierThresholds(): TierThresholds {
 export function classifyTier(score: number): DifficultyTier {
   if (score <= 0.3) return "easy";   // Tighter easy threshold
   if (score <= 0.65) return "medium"; // Higher medium threshold  
-  return "hard";
+  if (score <= 0.85) return "hard";  // High threshold for hard
+  return "insane";  // Extremely difficult words
 }
 
 /**
