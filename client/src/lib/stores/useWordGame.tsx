@@ -459,8 +459,11 @@ export const useWordGame = create<WordGameState>()(
     },
 
     startUnscrambling: () => {
-      const { selectedLetter, difficultyTier, sessionId, round, score, timeLeft, lastRoundScore, lastRoundTime, benchmarkScore } = get();
+      const { selectedLetter, difficultyTier, sessionId, round, score, timeLeft, lastRoundScore, lastRoundTime, benchmarkScore, updatePowerUpDurations } = get();
       if (!selectedLetter) return;
+
+      // Update power-up durations at start of new round
+      updatePowerUpDurations();
 
       // Determine target difficulty tier based on performance
       const elapsedTime = lastRoundTime - timeLeft;
@@ -716,7 +719,23 @@ export const useWordGame = create<WordGameState>()(
     },
 
     addScore: (points: number) => {
-      set(state => ({ score: state.score + points }));
+      const { activePowerUps } = get();
+      let multiplier = 1;
+      
+      // Apply score multiplier effects
+      activePowerUps.forEach(powerUp => {
+        if (powerUp.powerUp.effect.type === "score_multiplier" && powerUp.powerUp.effect.value) {
+          multiplier *= powerUp.powerUp.effect.value;
+        }
+        if (powerUp.powerUp.effect.type === "ultimate_combo" && powerUp.powerUp.effect.value) {
+          multiplier *= powerUp.powerUp.effect.value;
+        }
+      });
+      
+      const finalPoints = Math.floor(points * multiplier);
+      console.log('Adding score with power-up multipliers:', { points, multiplier, finalPoints });
+      
+      set(state => ({ score: state.score + finalPoints }));
     },
 
     addTime: (seconds: number) => {
@@ -731,11 +750,21 @@ export const useWordGame = create<WordGameState>()(
 
     // Progression system implementation
     addExperience: (xp: number) => {
-      const { totalExperience, level } = get();
-      const newTotalXp = totalExperience + xp;
+      const { totalExperience, level, activePowerUps } = get();
+      let xpMultiplier = 1;
+      
+      // Apply XP multiplier effects
+      activePowerUps.forEach(powerUp => {
+        if (powerUp.powerUp.effect.type === "double_xp") {
+          xpMultiplier *= 2;
+        }
+      });
+      
+      const finalXp = Math.floor(xp * xpMultiplier);
+      const newTotalXp = totalExperience + finalXp;
       const newLevel = getLevelFromTotalXp(newTotalXp);
       
-      console.log('Adding XP:', { xp, totalExperience, newTotalXp, level, newLevel });
+      console.log('Adding XP with power-up multipliers:', { xp, xpMultiplier, finalXp, totalExperience, newTotalXp, level, newLevel });
       
       const currentLevelXp = getTotalXpRequiredForLevel(level);
       const nextLevelXp = getTotalXpRequiredForLevel(level + 1);

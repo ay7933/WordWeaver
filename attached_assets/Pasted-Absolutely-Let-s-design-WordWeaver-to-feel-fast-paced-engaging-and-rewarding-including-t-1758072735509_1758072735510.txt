@@ -1,0 +1,104 @@
+Absolutely! Let’s design **WordWeaver** to feel **fast-paced, engaging, and rewarding**, including timer, XP progression, word difficulty, and power-up pacing. I’ll break this down in detail:
+
+---
+
+## **1️⃣ Timer Settings**
+
+* Current: 2-minute countdown with +5 seconds per letter.
+* To make it faster-paced:
+
+  * **Base timer:** 90 seconds (shorter encourages urgency)
+  * **Time per letter bonus:** +4–5 seconds for easy, +5 for medium, +6 for hard words
+* **Optional dynamic adjustment:** if player is on a streak, add +2–3 seconds to reward speed and accuracy
+
+**Rationale:** 90 seconds feels challenging but manageable. Time bonuses per letter reward forming longer or harder words without letting the timer feel endless.
+
+---
+
+## **2️⃣ XP & Level Progression**
+
+* XP should increase fast enough for the player to feel progress, but not too fast that levels become trivial.
+* Example XP thresholds:
+
+| Level | Total XP Needed | Notes                                          |
+| ----- | --------------- | ---------------------------------------------- |
+| 1     | 0               | Tutorial, unlock basic power-ups               |
+| 2     | 50              | Unlock first common power-up                   |
+| 3     | 120             | Unlock uncommon power-ups                      |
+| 4     | 210             | Medium difficulty words appear more frequently |
+| 5     | 330             | Unlock rare power-ups                          |
+| 6     | 480             | Hard difficulty words appear more              |
+| 7     | 660             | Unlock epic power-ups                          |
+| 8     | 870             | Increased word length, scramble harder         |
+| 9     | 1110            | Unlock legendary power-ups                     |
+| 10    | 1380            | Max difficulty + leaderboard integration       |
+
+* **XP per word:**
+
+  * Easy word: 5 XP + 1 XP per letter
+  * Medium word: 10 XP + 2 XP per letter
+  * Hard word: 15 XP + 3 XP per letter
+
+**Rationale:** Early levels are fast to boost motivation; later levels require more effort, making power-ups more meaningful.
+
+---
+
+## **3️⃣ Word Difficulty & Flow**
+
+* Start with **easy, 3–5 letter words**.
+* Medium: 5–7 letters, include uncommon letters.
+* Hard: 7+ letters, rare letters (Q, Z, X, J) included, higher derangement.
+* Limit number of “hard” words per round to avoid frustration.
+* Ensure **first-letter fixed scramble** remains consistent.
+
+---
+
+## **4️⃣ Power-Up Frequency**
+
+* Common: appear every 1–2 levels
+* Uncommon: appear every 2–3 levels
+* Rare: every 3–4 levels
+* Epic: every 4–5 levels
+* Legendary: once after level 8
+* **Dynamic offering:** after a streak of 3+ words, reward a power-up choice to maintain pacing
+
+---
+
+## **5️⃣ Score & Benchmark**
+
+* Score per word = letters in word + difficulty multiplier:
+
+  * Easy: x1
+  * Medium: x1.5
+  * Hard: x2
+* 50% benchmark: recalculated after each round using rolling average of all players
+* Display prominently at top to encourage players to beat it
+
+---
+
+## **6️⃣ Suggested Round Flow**
+
+1. Player sees **6 starting letters** → picks one.
+2. Word appears scrambled (first letter fixed).
+3. Timer counts down from **90 seconds**.
+4. Player forms word → score and XP applied.
+5. Timer bonus added based on word difficulty.
+6. Power-up selection offered if level threshold crossed.
+7. Game ends when timer reaches 0, final score compared to benchmark.
+
+---
+
+✅ **Summary of Adjustments for Fast-Paced Fun**
+
+* **Timer:** 90s base, +4–6s per letter
+* **XP:** scale with letter count + difficulty; fast early progression
+* **Levels:** 1–10 with power-up unlocks at milestones
+* **Word difficulty:** increase progressively with level, limit hard words per round
+* **Power-ups:** frequent enough to keep engagement, rarer ones at higher levels
+* **Score & benchmark:** visible for competitive motivation
+
+---
+
+If you want, I can **create a full set of parameters** (timer, XP thresholds, word lengths, power-up unlocks) **ready to plug into your WordWeaver game**, so you can just feed these values into your existing system.
+
+Do you want me to do that?
