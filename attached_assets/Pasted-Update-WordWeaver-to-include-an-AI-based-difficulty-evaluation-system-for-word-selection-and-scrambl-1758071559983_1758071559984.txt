@@ -1,0 +1,40 @@
+Update WordWeaver to include an AI-based difficulty evaluation system for word selection and scrambles. Only implement functionality not already present. The system should do the following:
+
+1. **Word Selection Context**
+   - Each round, the player chooses a starting letter from 6 face-up cards.
+   - The chosen letter determines the first letter of the next word.
+
+2. **Difficulty Scoring**
+   - Assign a difficulty score to candidate words based on:
+     a. **Word length**: longer words increase difficulty.
+     b. **Letter rarity**: rare letters (Q, X, Z, J, K) increase difficulty; common letters (E, A, T, O, N, I, S, R) reduce difficulty.
+     c. **Scramble complexity**: all letters except the first are shuffled; words that are harder to unscramble due to high derangement (letters moved far from original position) get higher difficulty.
+     d. **Letter pattern complexity**: uncommon letter combinations or repeated letters slightly affect difficulty.
+   - Combine these factors into a **single numeric difficulty score**.
+
+3. **Difficulty Tier Assignment**
+   - Based on the score, classify words into three tiers:
+     - Easy: low difficulty score
+     - Medium: medium difficulty score
+     - Hard: high difficulty score
+   - Ensure that the scoring system is **consistent for all players**, so the same word always belongs to the same difficulty tier.
+
+4. **Scramble Generation**
+   - Scramble words according to difficulty tier:
+     - Easy: minimal shuffling (only a few letters moved).
+     - Medium: moderate shuffling.
+     - Hard: maximal shuffling (first letter fixed, rest fully deranged).
+   - Output scrambled letters as an array for display.
+
+5. **Integration**
+   - Prepare the system to take a candidate word list (from a local dictionary or Datamuse API) and return words with:
+     - Difficulty tier
+     - Scrambled letters
+     - Original word for scoring
+   - Ensure it’s compatible with WordWeaver’s existing timer, score, and 50% benchmark system.
+
+6. **Optional Enhancements**
+   - Provide a “difficulty feedback” metric for each word (e.g., a numeric value or label) so you can later adjust difficulty thresholds if needed.
+   - Ensure deterministic outputs for the same word to maintain fairness.
+
+Output the **full code needed to integrate this difficulty AI evaluation system** into WordWeaver, only adding functionality not already present, and explain how to call it when generating new words each round.

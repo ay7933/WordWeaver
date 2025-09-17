@@ -26,12 +26,12 @@ export function scoreWord(word: string): DifficultyMetrics {
   // Scramble potential score
   const scrambleScore = estimateScramblePotential(word);
   
-  // Weighted total score
+  // Weighted total score - adjusted to emphasize factors that make words more challenging
   const totalScore = (
-    lengthScore * 0.25 +
-    rarityScore * 0.35 + 
-    patternScore * 0.25 +
-    scrambleScore * 0.15
+    lengthScore * 0.30 +    // Increased weight for length (longer words = harder)
+    rarityScore * 0.40 +    // Increased weight for rare letters 
+    patternScore * 0.20 +   // Reduced pattern weight 
+    scrambleScore * 0.10    // Reduced scramble weight (less important than word complexity)
   );
 
   return {
@@ -46,22 +46,24 @@ export function scoreWord(word: string): DifficultyMetrics {
 /**
  * Get fixed global tier thresholds for deterministic classification
  * Same word will always get same tier across all sessions
+ * Adjusted for better tier distribution and more challenging medium tier
  */
 export function getFixedTierThresholds(): TierThresholds {
   return {
-    easy: { min: 0, max: 0.4 },
-    medium: { min: 0.4, max: 0.7 },
-    hard: { min: 0.7, max: 1 }
+    easy: { min: 0, max: 0.3 },      // Reduced easy range to 30%
+    medium: { min: 0.3, max: 0.65 }, // Expanded medium range, higher floor
+    hard: { min: 0.65, max: 1 }      // More accessible hard tier
   };
 }
 
 /**
  * Classify word into difficulty tier based on score using fixed thresholds
  * Ensures deterministic classification - same word always gets same tier
+ * Updated thresholds for better tier distribution
  */
 export function classifyTier(score: number): DifficultyTier {
-  if (score <= 0.4) return "easy";
-  if (score <= 0.7) return "medium";
+  if (score <= 0.3) return "easy";   // Tighter easy threshold
+  if (score <= 0.65) return "medium"; // Higher medium threshold  
   return "hard";
 }
 
