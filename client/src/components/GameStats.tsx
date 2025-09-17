@@ -2,7 +2,7 @@ import { useWordGame } from "../lib/stores/useWordGame";
 import { ProgressionDisplay } from "./ProgressionDisplay";
 
 export function GameStats() {
-  const { score, benchmarkScore, validWords } = useWordGame();
+  const { score, highScore, benchmarkScore, validWords } = useWordGame();
 
   const progressPercentage = benchmarkScore > 0 ? Math.min((score / benchmarkScore) * 100, 100) : 0;
 
@@ -13,11 +13,20 @@ export function GameStats() {
       
       {/* Original Game Stats */}
       <div className="bg-white rounded-lg p-6 shadow-lg">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* Current Score */}
         <div className="text-center">
           <div className="text-3xl font-bold text-blue-600">{score}</div>
           <div className="text-gray-600">Current Score</div>
+        </div>
+
+        {/* High Score */}
+        <div className="text-center">
+          <div className="text-3xl font-bold text-amber-600">{highScore}</div>
+          <div className="text-gray-600">High Score</div>
+          {score > 0 && score === highScore && (
+            <div className="text-xs text-amber-500 font-semibold mt-1">🏆 New Record!</div>
+          )}
         </div>
 
         {/* Benchmark Progress */}

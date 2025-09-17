@@ -29,6 +29,7 @@ interface WordGameState {
   // Game state
   gamePhase: GamePhase;
   score: number;
+  highScore: number; // Persistent high score across sessions
   timeLeft: number;
   benchmarkScore: number;
   validWords: string[];
@@ -142,19 +143,19 @@ const MAX_LEVEL = 11; // Level 11 = Insane mode
 const COMBO_MAX_MULTIPLIER = 5.0;
 const RARE_LETTERS = ['Q', 'X', 'Z', 'J', 'K']; // Less common letters
 
-// Arcade-style XP thresholds for faster progression
+// Slower progression XP thresholds - takes longer to level up
 const LEVEL_XP_THRESHOLDS = [
-  0,   // Level 1
-  30,  // Level 2
-  70,  // Level 3 
-  120, // Level 4
-  180, // Level 5
-  250, // Level 6
-  330, // Level 7
-  420, // Level 8
-  520, // Level 9
-  650, // Level 10
-  800  // Level 11 (Insane)
+  0,    // Level 1
+  100,  // Level 2  (was 30)
+  250,  // Level 3  (was 70)
+  450,  // Level 4  (was 120)
+  700,  // Level 5  (was 180)
+  1000, // Level 6  (was 250)
+  1350, // Level 7  (was 330)
+  1750, // Level 8  (was 420)
+  2200, // Level 9  (was 520)
+  2700, // Level 10 (was 650)
+  3250  // Level 11 (was 800)
 ];
 
 // Get XP required to reach a specific level
@@ -316,11 +317,32 @@ function scrambleWordSimple(word: string): string[] {
   return letters;
 }
 
+// Load high score from localStorage
+function loadHighScore(): number {
+  try {
+    const saved = localStorage.getItem('wordweaver-highscore');
+    const parsed = saved ? parseInt(saved, 10) : 0;
+    return Number.isFinite(parsed) ? parsed : 0; // Guard against NaN
+  } catch {
+    return 0;
+  }
+}
+
+// Save high score to localStorage
+function saveHighScore(score: number): void {
+  try {
+    localStorage.setItem('wordweaver-highscore', score.toString());
+  } catch {
+    // Silently fail if localStorage is not available
+  }
+}
+
 export const useWordGame = create<WordGameState>()(
   subscribeWithSelector((set, get) => ({
     // Initial state
     gamePhase: "ready",
     score: 0,
+    highScore: loadHighScore(),
     timeLeft: INITIAL_TIME,
     benchmarkScore: INITIAL_BENCHMARK,
     validWords: [],
@@ -374,21 +396,24 @@ export const useWordGame = create<WordGameState>()(
     lastRoundTime: INITIAL_TIME,
 
     initializeGame: () => {
-      set({
+      set(state => ({
         gamePhase: "ready",
         score: 0,
+        highScore: state.highScore, // Preserve high score across game resets
         timeLeft: INITIAL_TIME,
         validWords: [],
         tutorialCompleted: false,
         selectedLetter: null,
         
-        // Reset progression system but keep level/achievements from localStorage in future
+        // Reset progression system - player starts fresh each game
         level: 1,
         experience: 0,
         totalExperience: 0,
+        xpRequiredForNextLevel: getXpRequiredForLevel(1),
         
         // Reset session-based gamification
         streak: 0,
+        maxStreak: 0, // Reset max streak too
         comboMultiplier: 1.0,
         wordsThisSession: 0,
         perfectWords: 0,
@@ -396,13 +421,22 @@ export const useWordGame = create<WordGameState>()(
         longestWordLength: 0,
         rareLettersUsed: new Set(),
         
+        // Reset achievements to initial state
+        achievements: createInitialAchievements(),
+        
+        // Reset power-up system
+        activePowerUps: [],
+        pendingLevelUpChoice: null,
+        showLevelUpModal: false,
+        levelUpRarity: null,
+        
         difficultyTier: "easy",
         difficultyMetrics: null,
         sessionId: generateSessionId(),
         round: 0,
         lastRoundScore: 0,
         lastRoundTime: INITIAL_TIME
-      });
+      }));
     },
 
     restartGame: () => {
@@ -755,7 +789,21 @@ export const useWordGame = create<WordGameState>()(
       const finalPoints = Math.floor(points * multiplier);
       console.log('Adding score with power-up multipliers:', { points, multiplier, finalPoints });
       
-      set(state => ({ score: state.score + finalPoints }));
+      set(state => {
+        const newScore = state.score + finalPoints;
+        let newHighScore = state.highScore;
+        
+        // Update high score if current score exceeds it
+        if (newScore > state.highScore) {
+          newHighScore = newScore;
+          saveHighScore(newScore);
+        }
+        
+        return { 
+          score: newScore,
+          highScore: newHighScore
+        };
+      });
     },
 
     addTime: (seconds: number) => {
@@ -810,7 +858,7 @@ export const useWordGame = create<WordGameState>()(
         const newLevel = level + 1;
         console.log('Level up!', { oldLevel: level, newLevel });
         
-        const xpForNextLevel = getXpRequiredForLevel(newLevel + 1);
+        const xpForNextLevel = getXpRequiredForLevel(newLevel);
         set({ 
           level: newLevel,
           xpRequiredForNextLevel: xpForNextLevel
