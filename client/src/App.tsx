@@ -3,6 +3,7 @@ import { GameBoard } from "./components/GameBoard";
 import { GameStats } from "./components/GameStats";
 import { GameOver } from "./components/GameOver";
 import { AchievementNotificationSystem } from "./components/AchievementNotification";
+import { LevelUpModal } from "./components/LevelUpModal";
 import { useWordGame } from "./lib/stores/useWordGame";
 import { useAudio } from "./lib/stores/useAudio";
 import "@fontsource/inter";
@@ -29,6 +30,9 @@ function App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
       {/* Achievement notifications - positioned absolutely */}
       <AchievementNotificationSystem />
+      
+      {/* Level-up power-up selection modal */}
+      <LevelUpModal />
       
       <div className="max-w-6xl mx-auto">
         <header className="text-center mb-8">

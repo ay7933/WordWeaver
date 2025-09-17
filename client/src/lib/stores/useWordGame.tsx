@@ -5,6 +5,7 @@ import { isValidWord, getWordsByStartingLetter, getLettersWithMinWordCount } fro
 import { selectWordAndScramble, adaptDifficultyTier, generateGameSeed } from "../difficulty";
 import { DifficultyTier, DifficultyMetrics } from "../difficulty/types";
 import { useAudio } from "./useAudio";
+import { PowerUp, ActivePowerUp, PowerUpRarity, selectRandomPowerUps, getRarityTierName } from "../powerups";
 
 export type GamePhase = "ready" | "tutorial" | "selecting" | "unscrambling" | "ended";
 
@@ -51,6 +52,12 @@ interface WordGameState {
   fastWords: number; // Words solved quickly (< 5 seconds)
   longestWordLength: number;
   rareLettersUsed: Set<string>; // Track rare letters used
+
+  // Power-up system
+  activePowerUps: ActivePowerUp[]; // Currently active power-ups
+  pendingLevelUpChoice: PowerUp[] | null; // Power-ups to choose from when leveling up
+  showLevelUpModal: boolean; // Whether to show level-up power-up selection
+  levelUpRarity: PowerUpRarity | null; // Rarity tier for current level-up
 
   // Tutorial phase
   tutorialWord: string;
@@ -116,6 +123,14 @@ interface WordGameState {
   // Performance tracking actions
   trackWordSolveTime: (timeSpent: number) => void;
   trackWordComplexity: (wordLength: number, letters: string[]) => void;
+
+  // Power-up system actions
+  activatePowerUp: (powerUp: PowerUp) => void;
+  usePowerUp: (powerUpId: string) => void;
+  updatePowerUpDurations: () => void;
+  triggerLevelUpChoice: () => void;
+  selectLevelUpPowerUp: (powerUp: PowerUp) => void;
+  closeLevelUpModal: () => void;
 }
 
 const INITIAL_TIME = 60; // 1 minute
@@ -317,6 +332,12 @@ export const useWordGame = create<WordGameState>()(
     fastWords: 0,
     longestWordLength: 0,
     rareLettersUsed: new Set(),
+
+    // Power-up system state
+    activePowerUps: [],
+    pendingLevelUpChoice: null,
+    showLevelUpModal: false,
+    levelUpRarity: null,
 
     tutorialWord: "",
     tutorialScrambled: [],
@@ -747,8 +768,11 @@ export const useWordGame = create<WordGameState>()(
         });
         
         // Check achievements for level milestones
-        const { checkAchievements } = get();
+        const { checkAchievements, triggerLevelUpChoice } = get();
         checkAchievements();
+        
+        // Trigger power-up selection
+        triggerLevelUpChoice();
         
         // Play level up sound (if implemented)
         // TODO: Add level up sound effect
@@ -915,6 +939,107 @@ export const useWordGame = create<WordGameState>()(
       set({ 
         longestWordLength: newLongestLength,
         rareLettersUsed: newRareLetters
+      });
+    },
+
+    // Power-up system methods
+    activatePowerUp: (powerUp: PowerUp) => {
+      const { activePowerUps } = get();
+      const newActivePowerUp: ActivePowerUp = {
+        powerUp,
+        remainingDuration: powerUp.effect.duration || 1,
+        activated: true
+      };
+      
+      console.log('Activating power-up:', powerUp.name);
+      set({ 
+        activePowerUps: [...activePowerUps, newActivePowerUp]
+      });
+    },
+
+    usePowerUp: (powerUpId: string) => {
+      const { activePowerUps, addTime, addScore } = get();
+      const powerUp = activePowerUps.find(ap => ap.powerUp.id === powerUpId);
+      
+      if (!powerUp) return;
+      
+      console.log('Using power-up:', powerUp.powerUp.name);
+      
+      // Apply power-up effects
+      switch (powerUp.powerUp.effect.type) {
+        case "extra_time":
+          if (powerUp.powerUp.effect.value) {
+            addTime(powerUp.powerUp.effect.value);
+          }
+          break;
+        case "mega_time_boost":
+          if (powerUp.powerUp.effect.value) {
+            addTime(powerUp.powerUp.effect.value);
+          }
+          break;
+        case "shuffle_letters":
+          // This will be handled by the UI component
+          break;
+        case "freeze_timer":
+          // This will be handled by the game timer
+          break;
+        // Add more effects as needed
+      }
+      
+      // Remove one-time use power-ups
+      if (!powerUp.powerUp.effect.duration) {
+        const updatedPowerUps = activePowerUps.filter(ap => ap.powerUp.id !== powerUpId);
+        set({ activePowerUps: updatedPowerUps });
+      }
+    },
+
+    updatePowerUpDurations: () => {
+      const { activePowerUps } = get();
+      const updatedPowerUps = activePowerUps
+        .map(powerUp => ({
+          ...powerUp,
+          remainingDuration: powerUp.remainingDuration - 1
+        }))
+        .filter(powerUp => powerUp.remainingDuration > 0);
+      
+      set({ activePowerUps: updatedPowerUps });
+    },
+
+    triggerLevelUpChoice: () => {
+      const { level } = get();
+      const rarity = getRarityTierName(level);
+      const powerUpChoices = selectRandomPowerUps(level, 2);
+      
+      console.log('Triggering level-up choice:', { level, rarity, choices: powerUpChoices.map(p => p.name) });
+      
+      set({
+        pendingLevelUpChoice: powerUpChoices,
+        showLevelUpModal: true,
+        levelUpRarity: rarity === "max" ? "legendary" : rarity
+      });
+    },
+
+    selectLevelUpPowerUp: (powerUp: PowerUp) => {
+      const { activatePowerUp } = get();
+      
+      console.log('Selected level-up power-up:', powerUp.name);
+      
+      // Activate the selected power-up
+      activatePowerUp(powerUp);
+      
+      // Close the level-up modal
+      set({
+        pendingLevelUpChoice: null,
+        showLevelUpModal: false,
+        levelUpRarity: null
+      });
+    },
+
+    closeLevelUpModal: () => {
+      set({
+        showLevelUpModal: false,
+        pendingLevelUpChoice: null,
+        levelUpRarity: null
       });
     }
   }))
