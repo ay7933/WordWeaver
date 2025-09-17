@@ -13,6 +13,17 @@ interface StartingLetter {
   letter: string;
 }
 
+interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  requirement: number;
+  currentProgress: number;
+  unlocked: boolean;
+  unlockedAt?: Date;
+}
+
 interface WordGameState {
   // Game state
   gamePhase: GamePhase;
@@ -20,6 +31,26 @@ interface WordGameState {
   timeLeft: number;
   benchmarkScore: number;
   validWords: string[];
+
+  // Progression system
+  level: number;
+  experience: number;
+  totalExperience: number;
+  maxLevel: number;
+  xpRequiredForNextLevel: number; // XP needed to reach next level
+  
+  // Gamification features
+  streak: number; // Consecutive correct words
+  maxStreak: number; // Longest streak achieved
+  comboMultiplier: number; // Current combo multiplier (1.0x - 5.0x)
+  achievements: Achievement[];
+  
+  // Performance tracking for feedback
+  wordsThisSession: number;
+  perfectWords: number; // Words solved without mistakes
+  fastWords: number; // Words solved quickly (< 5 seconds)
+  longestWordLength: number;
+  rareLettersUsed: Set<string>; // Track rare letters used
 
   // Tutorial phase
   tutorialWord: string;
@@ -36,6 +67,7 @@ interface WordGameState {
   scrambledLetters: string[]; // The scrambled word letters
   solutionProgress: string[]; // Player's current solution attempt
   isSubmitting: boolean; // Prevent multiple submissions
+  wordStartTime: number; // Track when word was started for timing
 
   // AI-based difficulty system
   difficultyTier: DifficultyTier; // Current difficulty tier (easy/medium/hard)
@@ -71,11 +103,155 @@ interface WordGameState {
   addScore: (points: number) => void;
   addTime: (seconds: number) => void;
   endGame: () => void;
+
+  // Progression system actions
+  addExperience: (xp: number) => void;
+  levelUp: () => void;
+  updateStreak: (success: boolean) => void;
+  updateComboMultiplier: () => void;
+  resetCombo: () => void;
+  checkAchievements: () => void;
+  unlockAchievement: (achievementId: string) => void;
+
+  // Performance tracking actions
+  trackWordSolveTime: (timeSpent: number) => void;
+  trackWordComplexity: (wordLength: number, letters: string[]) => void;
 }
 
 const INITIAL_TIME = 120; // 2 minutes
 const INITIAL_BENCHMARK = 50; // Initial benchmark score
 const TUTORIAL_WORDS = ["HELP", "GAME", "PLAY", "WORD", "LEARN"];
+
+// Progression system constants
+const MAX_LEVEL = 50;
+const BASE_XP_REQUIREMENT = 100; // XP needed for level 2
+const XP_GROWTH_FACTOR = 1.2; // XP requirement multiplies by this each level
+const COMBO_MAX_MULTIPLIER = 5.0;
+const RARE_LETTERS = ['Q', 'X', 'Z', 'J', 'K']; // Less common letters
+
+// Level progression helper functions
+function getXpRequiredForLevel(level: number): number {
+  if (level <= 1) return 0;
+  return Math.floor(BASE_XP_REQUIREMENT * Math.pow(XP_GROWTH_FACTOR, level - 2));
+}
+
+function getTotalXpRequiredForLevel(level: number): number {
+  let total = 0;
+  for (let i = 2; i <= level; i++) {
+    total += getXpRequiredForLevel(i);
+  }
+  return total;
+}
+
+function getLevelFromTotalXp(totalXp: number): number {
+  let level = 1;
+  let requiredXp = 0;
+  
+  while (level < MAX_LEVEL) {
+    const nextLevelXp = getXpRequiredForLevel(level + 1);
+    if (requiredXp + nextLevelXp > totalXp) break;
+    requiredXp += nextLevelXp;
+    level++;
+  }
+  
+  return level;
+}
+
+// Initialize achievements
+function createInitialAchievements(): Achievement[] {
+  return [
+    {
+      id: 'first_word',
+      name: 'First Steps',
+      description: 'Complete your first word',
+      icon: '🌟',
+      requirement: 1,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'word_streak_5',
+      name: 'On Fire',
+      description: 'Get a 5-word streak',
+      icon: '🔥',
+      requirement: 5,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'word_streak_10',
+      name: 'Unstoppable',
+      description: 'Get a 10-word streak',
+      icon: '⚡',
+      requirement: 10,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'long_word_6',
+      name: 'Word Builder',
+      description: 'Form a 6+ letter word',
+      icon: '📏',
+      requirement: 6,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'long_word_8',
+      name: 'Wordsmith',
+      description: 'Form an 8+ letter word',
+      icon: '🏗️',
+      requirement: 8,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'fast_solver',
+      name: 'Speed Demon',
+      description: 'Solve 10 words in under 5 seconds each',
+      icon: '💨',
+      requirement: 10,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'rare_letters',
+      name: 'Letter Hunter',
+      description: 'Use all rare letters (Q, X, Z, J, K)',
+      icon: '💎',
+      requirement: 5,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'perfect_game',
+      name: 'Perfectionist',
+      description: 'Solve 20 words without any mistakes',
+      icon: '👑',
+      requirement: 20,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'level_10',
+      name: 'Rising Star',
+      description: 'Reach level 10',
+      icon: '⭐',
+      requirement: 10,
+      currentProgress: 0,
+      unlocked: false
+    },
+    {
+      id: 'level_25',
+      name: 'Word Master',
+      description: 'Reach level 25',
+      icon: '🎯',
+      requirement: 25,
+      currentProgress: 0,
+      unlocked: false
+    }
+  ];
+}
 
 // Generate unique session ID for deterministic seeding
 function generateSessionId(): string {
@@ -122,6 +298,26 @@ export const useWordGame = create<WordGameState>()(
     benchmarkScore: INITIAL_BENCHMARK,
     validWords: [],
 
+    // Progression system state
+    level: 1,
+    experience: 0,
+    totalExperience: 0,
+    maxLevel: MAX_LEVEL,
+    xpRequiredForNextLevel: BASE_XP_REQUIREMENT,
+    
+    // Gamification features state
+    streak: 0,
+    maxStreak: 0,
+    comboMultiplier: 1.0,
+    achievements: createInitialAchievements(),
+    
+    // Performance tracking state
+    wordsThisSession: 0,
+    perfectWords: 0,
+    fastWords: 0,
+    longestWordLength: 0,
+    rareLettersUsed: new Set(),
+
     tutorialWord: "",
     tutorialScrambled: [],
     tutorialSolution: [],
@@ -134,6 +330,7 @@ export const useWordGame = create<WordGameState>()(
     scrambledLetters: [],
     solutionProgress: [],
     isSubmitting: false,
+    wordStartTime: 0,
 
     // AI-based difficulty system state
     difficultyTier: "easy",
@@ -151,6 +348,21 @@ export const useWordGame = create<WordGameState>()(
         validWords: [],
         tutorialCompleted: false,
         selectedLetter: null,
+        
+        // Reset progression system but keep level/achievements from localStorage in future
+        level: 1,
+        experience: 0,
+        totalExperience: 0,
+        
+        // Reset session-based gamification
+        streak: 0,
+        comboMultiplier: 1.0,
+        wordsThisSession: 0,
+        perfectWords: 0,
+        fastWords: 0,
+        longestWordLength: 0,
+        rareLettersUsed: new Set(),
+        
         difficultyTier: "easy",
         difficultyMetrics: null,
         sessionId: generateSessionId(),
@@ -275,7 +487,8 @@ export const useWordGame = create<WordGameState>()(
           difficultyMetrics: wordWithDifficulty.metrics,
           round: round + 1,
           lastRoundScore: score,
-          lastRoundTime: timeLeft
+          lastRoundTime: timeLeft,
+          wordStartTime: Date.now() // Track when word was started
         });
       } catch (error) {
         console.error('Error in difficulty system:', error);
@@ -382,25 +595,57 @@ export const useWordGame = create<WordGameState>()(
 
         if (canFormWord) {
           console.log('SUCCESS: Valid word accepted!');
-          // Valid solution using available letters with tier-based scoring!
-          const { difficultyTier } = get();
+          // Valid solution using available letters with comprehensive gamification scoring!
+          const { 
+            difficultyTier, comboMultiplier, wordStartTime,
+            addExperience, updateStreak, trackWordSolveTime, trackWordComplexity,
+            checkAchievements
+          } = get();
+          
           const basePoints = solution.length;
           const tierMultiplier = getTierMultiplier(difficultyTier);
           const tierTimeBonus = getTierTimeBonus(difficultyTier);
           
-          const finalPoints = Math.round(basePoints * tierMultiplier);
+          // Apply combo multiplier to base points
+          const comboPoints = Math.round(basePoints * tierMultiplier * comboMultiplier);
           const finalTimeBonus = basePoints * tierTimeBonus;
 
-          console.log('Tier-based scoring:', {
+          console.log('Comprehensive gamification scoring:', {
             tier: difficultyTier,
             basePoints,
             tierMultiplier,
-            finalPoints,
+            comboMultiplier,
+            comboPoints,
             tierTimeBonus,
             finalTimeBonus
           });
 
-          addScore(finalPoints);
+          // Track solve time for achievements
+          const solveTime = wordStartTime > 0 ? (Date.now() - wordStartTime) / 1000 : 0;
+          trackWordSolveTime(solveTime);
+          
+          // Track word complexity for achievements
+          trackWordComplexity(solution.length, solution.split(''));
+          
+          // Award experience points (base points + bonus for difficulty + combo)
+          const experienceGained = Math.round(
+            comboPoints + (tierMultiplier - 1) * 5 + (comboMultiplier - 1) * 3
+          );
+          addExperience(experienceGained);
+          
+          // Update streak and combo system
+          updateStreak(true);
+          
+          // Increment session counters
+          set(state => ({
+            wordsThisSession: state.wordsThisSession + 1,
+            perfectWords: state.perfectWords + (solveTime > 0 && solveTime < 10 ? 1 : 0)
+          }));
+          
+          // Check for newly unlocked achievements
+          checkAchievements();
+
+          addScore(comboPoints);
           addTime(finalTimeBonus);
 
           set({ validWords: [...validWords, solution] });
@@ -419,9 +664,15 @@ export const useWordGame = create<WordGameState>()(
           return true;
         } else {
           console.log('Failed: cannot form word from available letters');
+          // Reset combo on letter formation failure
+          const { updateStreak } = get();
+          updateStreak(false);
         }
       } else {
         console.log('Failed: word not in dictionary');
+        // Reset combo on invalid word failure
+        const { updateStreak } = get();
+        updateStreak(false);
       }
 
       set({ isSubmitting: false });
@@ -455,6 +706,216 @@ export const useWordGame = create<WordGameState>()(
 
     endGame: () => {
       set({ gamePhase: "ended" });
+    },
+
+    // Progression system implementation
+    addExperience: (xp: number) => {
+      const { totalExperience, level } = get();
+      const newTotalXp = totalExperience + xp;
+      const newLevel = getLevelFromTotalXp(newTotalXp);
+      
+      console.log('Adding XP:', { xp, totalExperience, newTotalXp, level, newLevel });
+      
+      const currentLevelXp = getTotalXpRequiredForLevel(level);
+      const nextLevelXp = getTotalXpRequiredForLevel(level + 1);
+      const currentExperience = Math.max(0, newTotalXp - currentLevelXp);
+      const xpForNextLevel = getXpRequiredForLevel(level);
+      
+      set({
+        experience: currentExperience,
+        totalExperience: newTotalXp,
+        xpRequiredForNextLevel: xpForNextLevel
+      });
+      
+      // Check for level up
+      if (newLevel > level) {
+        const { levelUp } = get();
+        levelUp();
+      }
+    },
+
+    levelUp: () => {
+      const { level, maxLevel } = get();
+      if (level < maxLevel) {
+        const newLevel = level + 1;
+        console.log('Level up!', { oldLevel: level, newLevel });
+        
+        const xpForNextLevel = getXpRequiredForLevel(newLevel + 1);
+        set({ 
+          level: newLevel,
+          xpRequiredForNextLevel: xpForNextLevel
+        });
+        
+        // Check achievements for level milestones
+        const { checkAchievements } = get();
+        checkAchievements();
+        
+        // Play level up sound (if implemented)
+        // TODO: Add level up sound effect
+      }
+    },
+
+    updateStreak: (success: boolean) => {
+      const { streak, maxStreak } = get();
+      
+      if (success) {
+        const newStreak = streak + 1;
+        const newMaxStreak = Math.max(maxStreak, newStreak);
+        
+        console.log('Streak updated:', { oldStreak: streak, newStreak, maxStreak: newMaxStreak });
+        
+        set({ 
+          streak: newStreak, 
+          maxStreak: newMaxStreak 
+        });
+        
+        const { updateComboMultiplier, checkAchievements } = get();
+        updateComboMultiplier();
+        checkAchievements();
+      } else {
+        console.log('Streak broken:', { oldStreak: streak });
+        const { resetCombo } = get();
+        resetCombo();
+      }
+    },
+
+    updateComboMultiplier: () => {
+      const { streak } = get();
+      // Combo multiplier increases every 3 consecutive words, max 5.0x
+      const newMultiplier = Math.min(
+        COMBO_MAX_MULTIPLIER, 
+        1.0 + Math.floor(streak / 3) * 0.5
+      );
+      
+      console.log('Combo multiplier updated:', { streak, multiplier: newMultiplier });
+      set({ comboMultiplier: newMultiplier });
+    },
+
+    resetCombo: () => {
+      console.log('Resetting combo and streak');
+      set({ 
+        streak: 0, 
+        comboMultiplier: 1.0 
+      });
+    },
+
+    checkAchievements: () => {
+      const { 
+        achievements, level, streak, maxStreak, longestWordLength,
+        wordsThisSession, fastWords, perfectWords, rareLettersUsed
+      } = get();
+      
+      const updatedAchievements = achievements.map(achievement => {
+        if (achievement.unlocked) return achievement;
+        
+        let currentProgress = achievement.currentProgress;
+        let shouldUnlock = false;
+        
+        switch (achievement.id) {
+          case 'first_word':
+            currentProgress = wordsThisSession;
+            shouldUnlock = wordsThisSession >= 1;
+            break;
+          case 'word_streak_5':
+            currentProgress = maxStreak;
+            shouldUnlock = maxStreak >= 5;
+            break;
+          case 'word_streak_10':
+            currentProgress = maxStreak;
+            shouldUnlock = maxStreak >= 10;
+            break;
+          case 'long_word_6':
+            currentProgress = longestWordLength;
+            shouldUnlock = longestWordLength >= 6;
+            break;
+          case 'long_word_8':
+            currentProgress = longestWordLength;
+            shouldUnlock = longestWordLength >= 8;
+            break;
+          case 'fast_solver':
+            currentProgress = fastWords;
+            shouldUnlock = fastWords >= 10;
+            break;
+          case 'rare_letters':
+            currentProgress = rareLettersUsed.size;
+            shouldUnlock = rareLettersUsed.size >= 5;
+            break;
+          case 'perfect_game':
+            currentProgress = perfectWords;
+            shouldUnlock = perfectWords >= 20;
+            break;
+          case 'level_10':
+            currentProgress = level;
+            shouldUnlock = level >= 10;
+            break;
+          case 'level_25':
+            currentProgress = level;
+            shouldUnlock = level >= 25;
+            break;
+        }
+        
+        if (shouldUnlock && !achievement.unlocked) {
+          const { unlockAchievement } = get();
+          setTimeout(() => unlockAchievement(achievement.id), 100);
+          return {
+            ...achievement,
+            currentProgress,
+            unlocked: true,
+            unlockedAt: new Date()
+          };
+        }
+        
+        return {
+          ...achievement,
+          currentProgress
+        };
+      });
+      
+      set({ achievements: updatedAchievements });
+    },
+
+    unlockAchievement: (achievementId: string) => {
+      const { achievements } = get();
+      const achievement = achievements.find(a => a.id === achievementId);
+      
+      if (achievement && !achievement.unlocked) {
+        console.log('Achievement unlocked!', achievement);
+        // TODO: Show achievement notification/animation
+        // This would trigger a visual notification in the UI
+      }
+    },
+
+    trackWordSolveTime: (timeSpent: number) => {
+      if (timeSpent < 5) {
+        set(state => ({ fastWords: state.fastWords + 1 }));
+        console.log('Fast word solved in', timeSpent, 'seconds');
+      }
+    },
+
+    trackWordComplexity: (wordLength: number, letters: string[]) => {
+      const { longestWordLength, rareLettersUsed } = get();
+      
+      // Track longest word
+      const newLongestLength = Math.max(longestWordLength, wordLength);
+      
+      // Track rare letters
+      const newRareLetters = new Set(rareLettersUsed);
+      letters.forEach(letter => {
+        if (RARE_LETTERS.includes(letter.toUpperCase())) {
+          newRareLetters.add(letter.toUpperCase());
+        }
+      });
+      
+      console.log('Tracking word complexity:', { 
+        wordLength, 
+        longestWordLength: newLongestLength,
+        rareLetters: Array.from(newRareLetters)
+      });
+      
+      set({ 
+        longestWordLength: newLongestLength,
+        rareLettersUsed: newRareLetters
+      });
     }
   }))
 );
